@@ -18,9 +18,9 @@ jobs:
     runs-on: docker
     container:
       image: oxsecurity/megalinter-python:v9
-      options: --network host   # the bridge network can't reach Ollama on the host (firewall)
     env:
-      OLLAMA_URL: http://model-server:11434/v1/chat/completions
+      # Ollama on the PC through the relay on the server (jobs can't reach their own host)
+      OLLAMA_URL: http://model-server:11435/v1/chat/completions
       CI_RAW: ${{ github.server_url }}/khyretos/kompas-ci/raw/branch/main
       BRANCH: lint-fix/auto
     steps:
