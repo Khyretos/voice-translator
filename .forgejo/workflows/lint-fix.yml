@@ -1,4 +1,4 @@
-# Nightly lint fixes as small pull requests. Runs on the PC.
+# Nightly lint fixes as small pull requests. Runs on kompas-builder or windows-wsl.
 # Copy to .forgejo/workflows/lint-fix.yml; same flavour image as lint.yml.
 # Each night lint_nightly.py (khyretos/kompas-ci) picks ONE linter and up to 8 of its
 # files, runs the linter's own fix mode, then lets Qwen 3.5 on the PC fix the rest
@@ -15,11 +15,11 @@ on:
 
 jobs:
   fix:
-    runs-on: docker
+    runs-on: ubuntu-latest
     container:
       image: oxsecurity/megalinter-python:v9
     env:
-      # Ollama on the PC through the relay on the server (jobs can't reach their own host)
+      # Ollama on the PC through the relay on the server (a LAN address, so either runner reaches it)
       OLLAMA_URL: http://model-server:11435/v1/chat/completions
       CI_RAW: ${{ github.server_url }}/khyretos/kompas-ci/raw/branch/main
       DEFAULT_WORKSPACE: ${{ github.workspace }}
