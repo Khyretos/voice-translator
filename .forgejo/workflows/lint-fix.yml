@@ -1,4 +1,4 @@
-# Nightly lint fixes as small pull requests. Runs on kompas-builder or windows-wsl.
+# Nightly lint fixes as small pull requests. Runs on the server (not the PC or the Windows PC).
 # Copy to .forgejo/workflows/lint-fix.yml; same flavour image as lint.yml.
 # Each night lint_nightly.py (khyretos/kompas-ci) picks ONE linter and up to 8 of its
 # files, runs the linter's own fix mode, then lets Qwen 3.5 on the PC fix the rest
@@ -15,7 +15,7 @@ on:
 
 jobs:
   fix:
-    runs-on: ubuntu-latest
+    runs-on: linux-big # MegaLinter images are big
     container:
       image: oxsecurity/megalinter-python:v9
     env:
