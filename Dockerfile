@@ -7,7 +7,7 @@ WORKDIR /bridge
 COPY discord_bridge/package.json discord_bridge/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 # Install system dependencies + build tools (required for webrtcvad)
 RUN apt-get update && apt-get install -y \
