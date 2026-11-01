@@ -7,7 +7,6 @@ obsolete-string-vs-boolean footgun in the live catalog's own JSON shape.
 """
 
 import importlib.util
-import json
 import shutil
 import tempfile
 import zipfile
