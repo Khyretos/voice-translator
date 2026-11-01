@@ -1,10 +1,11 @@
-# Nightly lint fixes as small pull requests. Runs on the PC.
+# Nightly lint fixes as small pull requests. Runs on the server (not the PC or the Windows PC).
 # Copy to .forgejo/workflows/lint-fix.yml; same flavour image as lint.yml.
 # Each night lint_nightly.py (khyretos/kompas-ci) picks ONE linter and up to 8 of its
 # files, runs the linter's own fix mode, then lets Qwen 3.5 on the PC fix the rest
 # file by file. A change is kept only when the error count of that language goes down.
 # Result: PR "lint-fix/<linter>". At most 3 such PRs wait at a time; after a merge the
-# next night continues. Nothing is merged automatically.
+# next night continues. The PR is opened and pushed as the review bot (user secret
+# LINT_PR_TOKEN), so its checks start and the auto-merge bot merges it once they pass.
 name: lint-fix
 enable-email-notifications: true
 on:
@@ -14,17 +15,17 @@ on:
 
 jobs:
   fix:
-    runs-on: docker
+    runs-on: linux-big # MegaLinter images are big
     container:
       image: oxsecurity/megalinter-python:v9
     env:
-      # Ollama on the PC through the relay on the server (jobs can't reach their own host)
+      # Ollama on the PC through the relay on the server (a LAN address, so either runner reaches it)
       OLLAMA_URL: http://model-server:11435/v1/chat/completions
       CI_RAW: ${{ github.server_url }}/khyretos/kompas-ci/raw/branch/main
       DEFAULT_WORKSPACE: ${{ github.workspace }}
       EXTENDS: ${{ github.server_url }}/khyretos/kompas-ci/raw/branch/main/mega-linter.base.yml
       CONFIG_PROPERTIES_TO_APPEND: DISABLE_LINTERS
-      TOKEN: ${{ github.token }}
+      TOKEN: ${{ secrets.LINT_PR_TOKEN || github.token }}
       API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
       BASE: ${{ github.ref_name }}
     steps:
@@ -32,7 +33,7 @@ jobs:
         run: |
           git init -q . && git config core.autocrlf false   # the image sets autocrlf=true: whole-file CRLF diffs
           git remote add origin "${{ github.server_url }}/${{ github.repository }}"
-          git config http.extraHeader "Authorization: token ${{ github.token }}"
+          git config http.extraHeader "Authorization: token ${{ secrets.LINT_PR_TOKEN || github.token }}"
           git fetch -q origin "$BASE" && git checkout -q -B lint-fix-work FETCH_HEAD
           git config user.name "kompas-lint" && git config user.email "lint@kreative-kompas.com"
           curl -sf "$CI_RAW/lint_setup.sh" | sh

@@ -16,7 +16,7 @@ on:
 
 jobs:
   megalinter:
-    runs-on: docker
+    runs-on: linux-big # MegaLinter images are big
     container:
       image: oxsecurity/megalinter-python:v9
     steps:
