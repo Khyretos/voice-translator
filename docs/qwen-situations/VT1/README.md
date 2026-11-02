@@ -3,6 +3,7 @@
 Job: `jobs.json` job vt-v3 (patch `setup.bat`), check `v3.sh`; 3 check attempts, passed. Input `input-setup.bat`, wrong `wrong-setup.bat`, corrected `corrected-setup.bat`.
 
 Mistakes (OVMS Coder):
+
 1. It put `pip install moonshine-voice`, `tokenizers` and `websockets` unconditionally after `pip install -r requirements.txt`, so the following `if errorlevel 1` tested websockets, not requirements.txt. The spec said these go into the fallback list.
 2. It left out `huggingface_hub` and `websockets`/`moonshine-voice`/`tokenizers` from the fallback list.
 3. It dropped the `echo Installing core dependencies...` line.
