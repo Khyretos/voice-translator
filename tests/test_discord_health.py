@@ -6,10 +6,9 @@ import time
 import types
 import wave
 
+import discord_pipeline as dp
 import numpy as np
 import pytest
-
-import discord_pipeline as dp
 from discord_pipeline import DiscordPipeline
 from discord_source import DiscordBridge
 
@@ -201,6 +200,7 @@ def test_watchdog_restarts_a_dead_processing_thread():
 
 def test_fake_bridge_sends_heartbeats(tmp_path):
     import shutil
+
     from discord_source import BRIDGE_DIR
     if not shutil.which("node") or not (BRIDGE_DIR / "node_modules").exists():
         pytest.skip("Node / discord_bridge packages not installed")
