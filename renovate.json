@@ -1,14 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "local>khyretos/renovate"
-  ],
+  "extends": ["local>khyretos/renovate"],
   "packageRules": [
     {
       "description": "prism-media 1.x (used by @discordjs/voice) only accepts opusscript 0.0.x",
-      "matchPackageNames": [
-        "opusscript"
-      ],
+      "matchPackageNames": ["opusscript"],
       "allowedVersions": "<0.1.0"
     }
   ]
