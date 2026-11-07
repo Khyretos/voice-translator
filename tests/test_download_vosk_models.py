@@ -28,30 +28,50 @@ spec.loader.exec_module(dvm)
 # actually is, not a JSON boolean.
 SAMPLE_CATALOG = [
     {
-        "lang": "en-us", "lang_text": "US English", "md5": "x",
-        "name": "vosk-model-small-en-us-0.15", "obsolete": "false",
-        "size": 41205931, "size_text": "39.3MiB", "type": "small",
+        "lang": "en-us",
+        "lang_text": "US English",
+        "md5": "x",
+        "name": "vosk-model-small-en-us-0.15",
+        "obsolete": "false",
+        "size": 41205931,
+        "size_text": "39.3MiB",
+        "type": "small",
         "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
         "version": "0.15",
     },
     {
-        "lang": "en-us", "lang_text": "US English", "md5": "x",
-        "name": "vosk-model-small-en-us-0.3", "obsolete": "true",
-        "size": 37279669, "size_text": "35.6MiB", "type": "small",
+        "lang": "en-us",
+        "lang_text": "US English",
+        "md5": "x",
+        "name": "vosk-model-small-en-us-0.3",
+        "obsolete": "true",
+        "size": 37279669,
+        "size_text": "35.6MiB",
+        "type": "small",
         "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.3.zip",
         "version": "0.3",
     },
     {
-        "lang": "en-us", "lang_text": "US English", "md5": "x",
-        "name": "vosk-model-en-us-0.22", "obsolete": "false",
-        "size": 1913365522, "size_text": "1.8GiB", "type": "big",
+        "lang": "en-us",
+        "lang_text": "US English",
+        "md5": "x",
+        "name": "vosk-model-en-us-0.22",
+        "obsolete": "false",
+        "size": 1913365522,
+        "size_text": "1.8GiB",
+        "type": "big",
         "url": "https://alphacephei.com/vosk/models/vosk-model-en-us-0.22.zip",
         "version": "0.22",
     },
     {
-        "lang": "es", "lang_text": "Spanish", "md5": "x",
-        "name": "vosk-model-small-es-0.42", "obsolete": "false",
-        "size": 39817833, "size_text": "38.0MiB", "type": "small",
+        "lang": "es",
+        "lang_text": "Spanish",
+        "md5": "x",
+        "name": "vosk-model-small-es-0.42",
+        "obsolete": "false",
+        "size": 39817833,
+        "size_text": "38.0MiB",
+        "type": "small",
         "url": "https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip",
         "version": "0.42",
     },
@@ -170,7 +190,10 @@ class TestDownloadModelExtraction:
 
             monkeypatch.setattr(dvm.urllib.request, "urlretrieve", fail_urlretrieve)
 
-            entry = {"name": "vosk-model-small-xx-0.1", "url": "https://example.com/x.zip"}
+            entry = {
+                "name": "vosk-model-small-xx-0.1",
+                "url": "https://example.com/x.zip",
+            }
             ok = dvm.download_model(entry, models_dir)
             assert ok is True
             assert "already exists" in capsys.readouterr().out
@@ -190,7 +213,9 @@ class TestIfEmpty:
         (models_dir / "vosk-model-small-xx-0.1" / "conf").mkdir(parents=True)
         assert dvm.has_model(models_dir)
 
-    def test_if_empty_skips_the_catalog_when_a_model_exists(self, tmp_path, monkeypatch, capsys):
+    def test_if_empty_skips_the_catalog_when_a_model_exists(
+        self, tmp_path, monkeypatch, capsys
+    ):
         models_dir = tmp_path / "vosk_models"
         (models_dir / "vosk-model-small-xx-0.1" / "am").mkdir(parents=True)
         monkeypatch.setattr(dvm, "MODELS_DIR", models_dir)
@@ -199,7 +224,11 @@ class TestIfEmpty:
             raise AssertionError("must not fetch the catalog when a model is installed")
 
         monkeypatch.setattr(dvm, "fetch_catalog", no_catalog)
-        monkeypatch.setattr(dvm.sys, "argv", ["download_vosk_models.py", "--if-empty", "vosk-model-small-en-us-0.15"])
+        monkeypatch.setattr(
+            dvm.sys,
+            "argv",
+            ["download_vosk_models.py", "--if-empty", "vosk-model-small-en-us-0.15"],
+        )
         dvm.main()
         assert "nothing to download" in capsys.readouterr().out
 
@@ -208,8 +237,16 @@ class TestIfEmpty:
         monkeypatch.setattr(dvm, "MODELS_DIR", models_dir)
         monkeypatch.setattr(dvm, "fetch_catalog", lambda: SAMPLE_CATALOG)
         fetched = []
-        monkeypatch.setattr(dvm, "download_model", lambda entry, d: fetched.append(entry["name"]) or True)
-        monkeypatch.setattr(dvm.sys, "argv", ["download_vosk_models.py", "--if-empty", "vosk-model-small-en-us-0.15"])
+        monkeypatch.setattr(
+            dvm,
+            "download_model",
+            lambda entry, d: fetched.append(entry["name"]) or True,
+        )
+        monkeypatch.setattr(
+            dvm.sys,
+            "argv",
+            ["download_vosk_models.py", "--if-empty", "vosk-model-small-en-us-0.15"],
+        )
         dvm.main()
         assert fetched == ["vosk-model-small-en-us-0.15"]
 
