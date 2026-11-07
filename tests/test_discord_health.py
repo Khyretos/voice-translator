@@ -74,8 +74,16 @@ def test_heartbeat_event_keeps_it_alive_and_counts():
     p = _joined_pipeline()
     calls = _record_restarts(p)
     p._last_heartbeat = time.monotonic() - dp._HEARTBEAT_TIMEOUT_S - 1
-    p._on_event({"type": "heartbeat", "connected": True, "channel": "general",
-                 "decoded": 50, "decrypt_failures": 2, "refreshes": 1})
+    p._on_event(
+        {
+            "type": "heartbeat",
+            "connected": True,
+            "channel": "general",
+            "decoded": 50,
+            "decrypt_failures": 2,
+            "refreshes": 1,
+        }
+    )
     p.check_health()
     assert calls == []
     assert p._stats["decoded"] == 50 and p._stats["decrypt_failures"] == 2
@@ -114,14 +122,18 @@ def test_status_line_every_interval():
     app = _App()
     p = _joined_pipeline(app)
     _record_restarts(p)
-    p._on_event({"type": "heartbeat", "connected": True, "channel": "general", "decoded": 7})
+    p._on_event(
+        {"type": "heartbeat", "connected": True, "channel": "general", "decoded": 7}
+    )
     p._on_audio("42", b"\x00" * 32000)  # 1 s of 16 kHz int16
     p._last_status = time.monotonic() - dp._STATUS_INTERVAL_S - 1
     p.check_health()
     status = [m for _, m in app.logger.lines if m.startswith("Discord status")]
     assert len(status) == 1
     assert "connected to #general" in status[0]
-    assert "1s of speech from 1 speaker(s)" in status[0] and "7 audio frames" in status[0]
+    assert (
+        "1s of speech from 1 speaker(s)" in status[0] and "7 audio frames" in status[0]
+    )
     assert p._stats["decoded"] == 0  # counters start over
 
 
@@ -202,6 +214,7 @@ def test_fake_bridge_sends_heartbeats(tmp_path):
     import shutil
 
     from discord_source import BRIDGE_DIR
+
     if not shutil.which("node") or not (BRIDGE_DIR / "node_modules").exists():
         pytest.skip("Node / discord_bridge packages not installed")
     path = tmp_path / "fake.wav"
@@ -218,7 +231,9 @@ def test_fake_bridge_sends_heartbeats(tmp_path):
         if ev.get("type") == "heartbeat":
             beat.set()
 
-    bridge = DiscordBridge("", "", [], on_event, lambda uid, pcm: None, fake_wav=str(path))
+    bridge = DiscordBridge(
+        "", "", [], on_event, lambda uid, pcm: None, fake_wav=str(path)
+    )
     try:
         assert beat.wait(15)
     finally:
