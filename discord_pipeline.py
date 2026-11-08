@@ -65,8 +65,13 @@ class DiscordPipeline:
     @staticmethod
     def _new_stats() -> dict:
         return {
-            "speech_s": 0.0, "speakers": set(), "decoded": 0,
-            "decrypt_failures": 0, "refreshes": 0, "connected": None, "channel": None,
+            "speech_s": 0.0,
+            "speakers": set(),
+            "decoded": 0,
+            "decrypt_failures": 0,
+            "refreshes": 0,
+            "connected": None,
+            "channel": None,
         }
 
     # ── lifecycle ────────────────────────────────────────────────────────────
@@ -100,7 +105,9 @@ class DiscordPipeline:
             follow,
             parse_id_list(self.app.settings.get("discord_ignore_ids", "")),
             on_event=lambda ev: self._on_event(ev) if gen == self._gen else None,
-            on_audio=lambda uid, pcm: self._on_audio(uid, pcm) if gen == self._gen else None,
+            on_audio=lambda uid, pcm: (
+                self._on_audio(uid, pcm) if gen == self._gen else None
+            ),
             on_exit=lambda code: self._on_exit(code) if gen == self._gen else None,
             logger=self.app.logger,
             fake_wav=self._fake_wav,
@@ -109,7 +116,11 @@ class DiscordPipeline:
     def restart_bridge(self, why: str):
         """Replace a frozen/crashed bridge without stopping the session."""
         now = time.monotonic()
-        if self._stopping or self._restarting or now - self._last_restart < _RESTART_MIN_INTERVAL_S:
+        if (
+            self._stopping
+            or self._restarting
+            or now - self._last_restart < _RESTART_MIN_INTERVAL_S
+        ):
             return
         self._restarting = True
         self._last_restart = now
@@ -297,7 +308,9 @@ class DiscordPipeline:
             sp.worker.submit_final(seg)
             sp.last_interim = time.monotonic()
         if app.settings.get("whisper_interim", True):
-            sp.last_interim = app.maybe_submit_interim(sp.vad, sp.worker, sp.last_interim)
+            sp.last_interim = app.maybe_submit_interim(
+                sp.vad, sp.worker, sp.last_interim
+            )
 
     def tick(self):
         """Close utterances of speakers who went quiet (no packets from Discord)."""
