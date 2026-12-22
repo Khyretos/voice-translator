@@ -15,5 +15,10 @@
   },
   "optionalDependencies": {
     "@discordjs/opus": "^0.11.0"
+  },
+  "overrides": {
+    "@discordjs/node-pre-gyp": {
+      "tar": "^7.5.24"
+    }
   }
 }
