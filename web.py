@@ -5,6 +5,7 @@ may use it (access.py).
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -18,9 +19,9 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
 
-import app_core as core
 from access import (
     OWNER_COOKIE,
     OWNER_COOKIE_DAYS,
@@ -29,14 +30,36 @@ from access import (
     client_ip,
     visitor_id,
 )
-from app_core import POLICY
+from app_core import VoiceTranslatorApp
+from audio_input import microphones
+from captions import POPOUT_PAGE, fonts
 from discord_source import bridge_available, check_bot, invite_url
 from recognizers import (
     _MOONSHINE_AVAILABLE,
     ARGOS_AVAILABLE,
     MOONSHINE_LANGUAGES,
 )
+from registry import (
+    POLICY,
+    SESSION_APPS,
+    SESSION_LOCK,
+    listeners,
+    main_settings,
+    models_for,
+    servers_from_start,
+    site_services,
+    visitor_start,
+)
 from session import DEFAULT_SLUG, SessionSlugMiddleware, sanitize_slug
+from sessions import (
+    TooBusy,
+    close_session,
+    find_app_by_popout_id,
+    get_or_create_app,
+    loaded_popout,
+    may_open,
+    popout_id_in_use,
+)
 from settings_schema import (
     DEFAULTS,
     KEY_OF_ADDRESS,
@@ -47,7 +70,6 @@ from settings_schema import (
     clean,
     describe,
 )
-from settings_store import persist_settings
 from translators import (
     DEFAULT_AI_PROMPT_TEMPLATE,
     DEFAULT_AI_REQUEST_BODY_TEMPLATE,
@@ -85,21 +107,21 @@ def _give_cookie(request: Request, response: Response, name: str, value: str) ->
                         httponly=True, samesite="strict", secure=proto == "https", path="/")
 
 
-def _open(connection, slug: str, who: str = "") -> core.VoiceTranslatorApp:
+def _open(connection, slug: str, who: str = "") -> VoiceTranslatorApp:
     """This person's session, made if it's new. Raises when they may not have it."""
     slug = sanitize_slug(slug)
     if not slug:
         raise HTTPException(404, "No such session.")
     owner = _is_owner(connection)
     who = who or visitor_id(connection.cookies)
-    if not core.may_open(slug, owner, who):
+    if not may_open(slug, owner, who):
         raise HTTPException(403, "This session is private.")
     ip = client_ip(connection)
-    if not owner and slug not in core.SESSION_APPS and not _new_sessions.ok(ip):
+    if not owner and slug not in SESSION_APPS and not _new_sessions.ok(ip):
         raise HTTPException(429, "Too many new sessions. Wait a minute.")
     try:
-        return core.get_or_create_app(slug, visitor=not owner, ip=ip, visitor_id=who)
-    except core.TooBusy:
+        return get_or_create_app(slug, visitor=not owner, ip=ip, visitor_id=who)
+    except TooBusy:
         raise HTTPException(503, "It's too busy right now. Try again in a few minutes.") from None
 
 
@@ -123,17 +145,17 @@ async def _body(request: Request) -> dict:
     return data
 
 
-def _public_settings(app: core.VoiceTranslatorApp, owner: bool) -> dict:
+def _public_settings(app: VoiceTranslatorApp, owner: bool) -> dict:
     """The settings for the page. Keys and tokens never leave the server."""
     hidden = set(SECRET_KEYS) | (set() if owner else set(OWNER_KEYS))
     return {k: v for k, v in app.settings.items() if k in DEFAULTS and k not in hidden}
 
 
-def _saved_keys(app: core.VoiceTranslatorApp) -> list[str]:
+def _saved_keys(app: VoiceTranslatorApp) -> list[str]:
     return [k for k in SECRET_KEYS if app.settings.get(k)]
 
 
-def _popout_url(request: Request, app: core.VoiceTranslatorApp) -> str:
+def _popout_url(request: Request, app: VoiceTranslatorApp) -> str:
     # The address the browser used, also behind a reverse proxy.
     headers = request.headers
     host = (headers.get("x-forwarded-host") or headers.get("host") or "localhost").split(",")[0].strip()
@@ -168,18 +190,16 @@ def _argos() -> list[list[str]]:
 
 
 def _choices(owner: bool) -> dict:
-    fonts = [[name, name] for name in SYSTEM_FONTS]
-    fonts += [[Path(file).stem, file] for _, file in core.get_available_fonts()]
     return {
-        "vosk_models": [[name, path] for name, path in core.models_for(owner)],
-        "microphones": [[name, i] for name, i in core.get_microphones()] if owner else [],
+        "vosk_models": [list(m) for m in models_for(owner)],
+        "microphones": [list(m) for m in microphones()] if owner else [],
         "moonshine_languages": [list(pair) for pair in MOONSHINE_LANGUAGES],
-        "fonts": fonts,
+        "fonts": [[name, name] for name in SYSTEM_FONTS] + [[Path(file).stem, file] for file in fonts()],
         "argos_pairs": _argos(),
     }
 
 
-def _everything(request: Request, app: core.VoiceTranslatorApp) -> dict:
+def _everything(request: Request, app: VoiceTranslatorApp) -> dict:
     """All the page needs to draw itself."""
     owner = _is_owner(request)
     return {
@@ -189,7 +209,7 @@ def _everything(request: Request, app: core.VoiceTranslatorApp) -> dict:
         "visitor": app.visitor,
         "settings": _public_settings(app, owner),
         "saved_keys": _saved_keys(app),
-        "panel": describe(owner, core.site_services()),
+        "panel": describe(owner, site_services()),
         "choices": _choices(owner),
         "engines": {
             "vosk": True,
@@ -212,7 +232,7 @@ def _everything(request: Request, app: core.VoiceTranslatorApp) -> dict:
 
 def _hide_servers(text: str) -> str:
     """Take this site's own server addresses out of a visitor's log."""
-    main = core.main_settings()
+    main = main_settings()
     for key in KEY_OF_ADDRESS:
         address = main.get(key) or ""
         if not address or address == DEFAULTS.get(key):
@@ -224,24 +244,11 @@ def _hide_servers(text: str) -> str:
     return text
 
 
-def _apply(app: core.VoiceTranslatorApp, changed: dict) -> None:
-    """Push new values into whatever is running."""
-    app.apply_vad_settings()
-    app.apply_subtitle_settings()
-    if changed.get("enable_translation") is False:
-        app.subtitles.clear_translation()
-    if "discord_ignore_ids" in changed and app.discord is not None:
-        app.discord.set_ignore(changed["discord_ignore_ids"])
-    if any(k.startswith("whisper_translate_") for k in changed):
-        app._whisper_translator = None  # made again with the new values
-    persist_settings(app.slug, app.settings)
-
-
-def _change(app: core.VoiceTranslatorApp, data: dict, owner: bool) -> dict:
+def _change(app: VoiceTranslatorApp, data: dict, owner: bool) -> dict:
     good, bad = clean(data)
     choices = {
-        "vosk_model": [""] + [path for _, path in core.models_for(not app.visitor)],
-        "custom_font": [""] + [file for _, file in core.get_available_fonts()],
+        "vosk_model": [""] + [path for _, path in models_for(not app.visitor)],
+        "custom_font": [""] + fonts(),
         "moonshine_language": [code for _, code in MOONSHINE_LANGUAGES],
     }
     for key, allowed in choices.items():
@@ -267,7 +274,7 @@ def _change(app: core.VoiceTranslatorApp, data: dict, owner: bool) -> dict:
         k in _NEEDS_RESTART and v != app.settings.get(k) for k, v in good.items()
     )
     app.settings.update(good)
-    _apply(app, good)
+    app.apply_settings(good)
     return {
         "settings": _public_settings(app, owner),
         "saved_keys": _saved_keys(app),
@@ -277,12 +284,12 @@ def _change(app: core.VoiceTranslatorApp, data: dict, owner: bool) -> dict:
     }
 
 
-def _check_whisper(app: core.VoiceTranslatorApp) -> str:
+def _check_whisper(app: VoiceTranslatorApp) -> str:
     s = app.effective_settings()
     host = (s["whisper_host"] or "").rstrip("/")
     if not host:
         return "❌ Fill in the server address first."
-    http = app._http("whisper") or requests.Session()
+    http = app.http_for("whisper") or requests.Session()
     if s.get("whisper_api_key"):
         http.headers["Authorization"] = f"Bearer {s['whisper_api_key']}"
     answered = False
@@ -302,7 +309,7 @@ def _check_whisper(app: core.VoiceTranslatorApp) -> str:
     return "❌ Can't reach that server."
 
 
-def _check_discord(app: core.VoiceTranslatorApp) -> str:
+def _check_discord(app: VoiceTranslatorApp) -> str:
     problem = bridge_available()
     if problem:
         return f"❌ {problem}"
@@ -328,53 +335,59 @@ def _check_discord(app: core.VoiceTranslatorApp) -> str:
     return "\n".join(lines)
 
 
+def _source_ended(detail) -> str:
+    detail = re.sub(r"[^\w .,:'()-]", "", str(detail or ""))[:80]
+    return "🔌 The sound stopped" + (f" ({detail})" if detail else "") + "."
+
+
 _SAMPLE = ("This is how your captions look", "Así se ven tus subtítulos")
 
 
-def _state(app: core.VoiceTranslatorApp, since: int, sample: bool) -> dict:
-    html, recognized, translated = app.get_current_display()
-    is_sample = False
-    if sample and not recognized and not translated:
-        is_sample = True
-        shown = _SAMPLE[1] if app.settings["enable_translation"] else ""
-        if app.speaker_mode():
-            html = app.get_speaker_display_html(
-                [{"name": "Ana", "avatar": "", "rec": _SAMPLE[0], "tra": shown},
-                 {"name": "Sam", "avatar": "", "rec": "One line for each person", "tra": ""}]
-            )
+def _captions(app: VoiceTranslatorApp, look: str, sample: bool) -> dict:
+    """What is on screen and how it looks. `sample`: an example when nothing is."""
+    out = app.captions()
+    out["sample"] = sample and not out["recognized"] and not out["translated"]
+    if out["sample"]:
+        said, translated = _SAMPLE[0], _SAMPLE[1] if app.settings["enable_translation"] else ""
+        if app.by_speaker:
+            out["speakers"] = [
+                {"id": "1", "name": "Ana", "avatar": "", "rec": said, "tra": translated},
+                {"id": "2", "name": "Sam", "avatar": "", "rec": "One line for each person", "tra": ""},
+            ]
         else:
-            html = app.get_display_html(_SAMPLE[0], shown)
+            out.update(recognized=said, translated=translated)
+    out["look"] = app.look(look)
+    return out
+
+
+def _state(app: VoiceTranslatorApp, since: int, sample: bool, look: str = "") -> dict:
     worker = app.whisper_worker
     out = {
+        **_captions(app, look, sample),
         "running": app.is_running,
         "starting": app.starting,
         "testing": app.is_monitoring,
-        "audio_mode": (app._mode if app.is_running else "") or app.settings["audio_mode"],
+        "audio_mode": app.source if app.is_running else app.settings["audio_mode"],
+        "engine": app.engine if app.is_running else "",
         "problem": next(({"part": p, "text": t} for p, t in dict(app.problems).items()), None),
-        "engine": app._engine if app.is_running else "",
         "audio_client": app.has_audio_client,
         "stop_reason": app.stop_reason,
         "level": round(app.monitor_level, 5),
         "hearing": app.hearing,
         "writing": bool(worker is not None and not worker.idle),
-        "translating": app.translating,
-        "recognized": recognized,
-        "translated": translated,
-        "html": html,
-        "sample": is_sample,
-        "area": app._area_bg(),
-        "rev": app.transcript_rev,
+        "translating": app.translation.busy,
+        "rev": app.transcript.rev,
         "since": app._started_at if app.is_running else 0,
         "now": time.time(),
     }
-    if since < app.transcript_rev:
-        out["lines"] = app.transcript_since(since)
-        out["ids"] = [line["id"] for line in list(app.transcript)[:1]]  # older ones are gone
+    if since < out["rev"]:
+        out["lines"] = app.transcript.since(since)
+        out["oldest"] = app.transcript.oldest()  # what came before is gone
     left = app.minutes_left()
     if left is not None:
         out["minutes_left"] = round(max(0.0, left), 1)
     if app.visitor and POLICY.max_listeners:
-        out["listeners"] = core.listeners()
+        out["listeners"] = listeners()
     return out
 
 
@@ -385,17 +398,19 @@ _PAGE_CSP = (
     "connect-src 'self' ws: wss:; manifest-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
-# The popout carries its own small script, and may be shown inside other pages.
-_POPOUT_CSP = (
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-    "img-src 'self' data: https://cdn.discordapp.com; font-src 'self'; "
-    "connect-src 'self'; base-uri 'none'; form-action 'none'"
-)
+# The popout may be shown inside other pages.
+_POPOUT_CSP = _PAGE_CSP.replace("; frame-ancestors 'none'", "")
+# Changes with the popout's own files: an open popout then loads itself again.
+_POPOUT_VERSION = hashlib.md5(
+    POPOUT_PAGE.encode() + b"".join((STATIC / f).read_bytes() for f in ("captions.js", "popout.js")),
+    usedforsecurity=False,
+).hexdigest()[:12]
 
 
 def create_app() -> FastAPI:
     web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     web.add_middleware(SessionSlugMiddleware)
+    web.add_middleware(GZipMiddleware, minimum_size=2000)
 
     @web.middleware("http")
     async def headers(request: Request, call_next):
@@ -438,8 +453,8 @@ def create_app() -> FastAPI:
         return response
 
     @web.get("/api/session/{slug}/state")
-    def state(request: Request, slug: str, since: int = 0, sample: bool = False):
-        return _state(_open(request, slug), since, sample)
+    def state(request: Request, slug: str, since: int = 0, sample: bool = False, look: str = ""):
+        return _state(_open(request, slug), since, sample, look)
 
     @web.post("/api/session/{slug}/settings")
     async def change(request: Request, slug: str):
@@ -452,16 +467,14 @@ def create_app() -> FastAPI:
         app = _open(request, slug)
         if app.visitor and not _starts.ok(client_ip(request)):
             raise HTTPException(429, "Too many starts. Wait a minute.")
-        message = await run_in_threadpool(
-            app.start_recognition, app.settings["vosk_model"], app.settings.get("microphone")
-        )
+        message = await run_in_threadpool(app.start_recognition)
         return {"message": message, "running": app.is_running}
 
     @web.post("/api/session/{slug}/stop")
     async def stop(request: Request, slug: str):
         data = await _body(request)
         app = _open(request, slug)
-        reason = core._source_ended_reason(data["ended"]) if data.get("ended") else None
+        reason = _source_ended(data["ended"]) if data.get("ended") else None
         message = await run_in_threadpool(app.stop_recognition, reason)
         return {"message": message, "running": app.is_running}
 
@@ -490,13 +503,13 @@ def create_app() -> FastAPI:
     async def reset(request: Request, slug: str):
         await _body(request)
         app = _open(request, slug)
-        fresh = core.visitor_start() if app.visitor else {}
+        fresh = visitor_start() if app.visitor else {}
         app.settings.update({**DEFAULTS, **fresh})
         if not app.visitor:
-            app.settings.update(core.servers_from_start({}))
-        if not app.visitor and not core.get_microphones():
+            app.settings.update(servers_from_start({}))
+        if not app.visitor and not microphones():
             app.settings["audio_mode"] = "browser_mic"
-        await run_in_threadpool(_apply, app, {"enable_translation": app.settings["enable_translation"]})
+        await run_in_threadpool(app.apply_settings, {"enable_translation": app.settings["enable_translation"]})
         return _everything(request, app)
 
     @web.post("/api/session/{slug}/popout")
@@ -508,7 +521,7 @@ def create_app() -> FastAPI:
         if not wanted:
             app.popout_id = secrets.token_urlsafe(16)
         elif wanted != app.popout_id:
-            if await run_in_threadpool(core.popout_id_in_use, wanted, app.slug):
+            if await run_in_threadpool(popout_id_in_use, wanted, app.slug):
                 raise HTTPException(409, "That name is already used by another session.")
             app.popout_id = wanted
         return {"id": app.popout_id, "url": _popout_url(request, app)}
@@ -517,13 +530,13 @@ def create_app() -> FastAPI:
     async def clear(request: Request, slug: str):
         await _body(request)
         app = _open(request, slug)
-        app.clear_transcript()
-        return {"rev": app.transcript_rev}
+        app.transcript.clear()
+        return {"rev": app.transcript.rev}
 
     @web.get("/api/session/{slug}/log")
     def log(request: Request, slug: str):
         app = _open(request, slug)
-        text = app.update_logs()
+        text = app.logger.get_recent_logs(50)
         return {"log": text if _is_owner(request) else _hide_servers(text)}
 
     @web.post("/api/session/{slug}/close")
@@ -531,9 +544,9 @@ def create_app() -> FastAPI:
         """Stop it and free its memory. Its settings stay saved."""
         await _body(request)
         slug = sanitize_slug(slug)
-        if not core.may_open(slug, _is_owner(request), visitor_id(request.cookies)):
+        if not may_open(slug, _is_owner(request), visitor_id(request.cookies)):
             raise HTTPException(403, "This session is private.")
-        await run_in_threadpool(core.close_session, slug)
+        await run_in_threadpool(close_session, slug)
         return {"closed": slug}
 
     # ── The owner ────────────────────────────────────────────────────────────
@@ -541,8 +554,8 @@ def create_app() -> FastAPI:
     def sessions(request: Request):
         if not _is_owner(request):
             raise HTTPException(403, "Only for the owner.")
-        with core.SESSION_LOCK:
-            apps = list(core.SESSION_APPS.values())
+        with SESSION_LOCK:
+            apps = list(SESSION_APPS.values())
         return {
             "sessions": [
                 {"name": a.slug, "visitor": a.visitor, "running": a.is_running,
@@ -608,7 +621,7 @@ def create_app() -> FastAPI:
                 if isinstance(event, dict) and event.get("type") == "source_ended" and app.is_running:
                     # Unplugged, permission taken away or "Stop sharing" pressed.
                     await run_in_threadpool(
-                        app.stop_recognition, core._source_ended_reason(event.get("reason", ""))
+                        app.stop_recognition, _source_ended(event.get("reason", ""))
                     )
         except WebSocketDisconnect:
             # The page reconnects by itself after a network blip. If the sound
@@ -621,41 +634,31 @@ def create_app() -> FastAPI:
 
     # ── Popout (OBS). Open to whoever has the address ────────────────────────
     def _by_popout(request: Request, popout_id: str):
-        with core.SESSION_LOCK:
-            for app in core.SESSION_APPS.values():
-                if secrets.compare_digest(app.popout_id.encode(), popout_id.encode()):
-                    return app
-        # Not loaded: look through the saved settings, but not endlessly.
-        if not _unknown_popouts.ok(client_ip(request)):
-            return None
-        try:
-            return core.find_app_by_popout_id(popout_id)
-        except core.TooBusy:
-            return None
+        app = loaded_popout(popout_id)
+        # Not open: look through the saved settings, but not endlessly.
+        if app is None and _unknown_popouts.ok(client_ip(request)):
+            try:
+                app = find_app_by_popout_id(popout_id)
+            except TooBusy:
+                pass
+        return app
 
     @web.get("/popout/{popout_id}")
     def popout(request: Request, popout_id: str):
-        app = _by_popout(request, popout_id)
-        if app:
-            return HTMLResponse(app.generate_popout_html())
+        if _by_popout(request, popout_id):
+            return HTMLResponse(POPOUT_PAGE)
         return HTMLResponse("<h1>Not found</h1>", 404)
 
     @web.get("/popout_data/{popout_id}")
-    def popout_data(request: Request, popout_id: str):
+    def popout_data(request: Request, popout_id: str, look: str = ""):
         app = _by_popout(request, popout_id)
         if not app:
             return JSONResponse({"error": "Not found"}, 404)
-        _, rec, trans = app.get_current_display()
-        return {
-            "recognized": rec,
-            "translated": trans,
-            "speakers": app.get_speaker_rows() if app.speaker_mode() else None,
-            "style_key": app.popout_style_key(),
-        }
+        return {**app.captions(), "look": app.look(look), "style_key": _POPOUT_VERSION}
 
     @web.get("/fonts/{filename}")
     def font(filename: str):
-        if filename not in {file for _, file in core.get_available_fonts()}:
+        if filename not in fonts():
             return JSONResponse({"error": "Font not found"}, 404)
         return FileResponse(Path("fonts") / filename, media_type="font/ttf")
 

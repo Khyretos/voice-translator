@@ -1,7 +1,6 @@
 """
-Buffers and paces subtitle display. Extracted from voice_translator.py
-during the module-split refactor — see REFACTOR.md. Self-contained;
-only depends on the standard library.
+What is on screen and for how long: one text for everybody (SubtitleManager), or
+a line for each person in a call (SpeakerBoard).
 """
 
 import re

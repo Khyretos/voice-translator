@@ -13,7 +13,19 @@
 <link rel="stylesheet" href="/static/kk-fx.css">
 <script src="/static/kk-theme.js"></script>
 <script defer src="/static/kk-fx.js"></script>
-<script type="module" src="/static/app.js"></script>
+<style id="captions-look"></style>
+<link rel="modulepreload" href="/static/audio.js">
+<link rel="modulepreload" href="/static/captions.js">
+<link rel="modulepreload" href="/static/page/core.js">
+<link rel="modulepreload" href="/static/page/languages.js">
+<link rel="modulepreload" href="/static/page/choices.js">
+<link rel="modulepreload" href="/static/page/settings.js">
+<link rel="modulepreload" href="/static/page/panel.js">
+<link rel="modulepreload" href="/static/page/listening.js">
+<link rel="modulepreload" href="/static/page/session.js">
+<link rel="modulepreload" href="/static/page/said.js">
+<link rel="modulepreload" href="/static/page/wave.js">
+<script type="module" src="/static/page/main.js"></script>
 </head>
 <body data-phase="loading">
 
@@ -64,7 +76,7 @@
 
     <section class="stage" aria-label="Live captions">
       <div class="screen" id="screen" data-kk-hero>
-        <div id="captions" aria-live="polite"></div>
+        <div id="captions" class="vt-captions" aria-live="polite"></div>
         <div class="hello" id="hello">
           <p class="big">Speak. Read it live.</p>
           <p id="hello-text">Press Start and say something.</p>

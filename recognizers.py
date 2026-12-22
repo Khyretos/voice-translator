@@ -1,11 +1,10 @@
 """
-Speech recognizer backends and translation-quality helpers, extracted from
-voice_translator.py during the module-split refactor — see REFACTOR.md.
+The speech engines, and the filters for what they write.
 
 - ArgosTranslator: offline translation via the argostranslate package
 - WhisperRecognizer: OpenAI-compatible Whisper API client
 - MoonshineRecognizer: wraps moonshine_voice.Transcriber
-- dots_or_stars / is_whisper_hallucination: Whisper output filtering
+- clean_whisper_text: leaves out what Whisper makes up; why_not: what no engine should write
 """
 
 import gc
@@ -13,12 +12,13 @@ import io
 import os
 import re
 import wave
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import requests
 
-from problems import NotTranslated, explain
+from problems import NotTranslated, explain, look_up
 
 os.environ.setdefault("ARGOS_PACKAGES_DIR", os.getcwd() + "/argos_models")
 
@@ -245,6 +245,36 @@ def is_whisper_hallucination(text: str) -> bool:
     return False
 
 
+def _repeats(text: str) -> bool:
+    """The same word or letter again and again: a recognizer that got stuck."""
+    words = re.findall(r"\b\w+\b", text.lower())
+    if len(words) > 10 and max(Counter(words).values()) > 5:
+        return True
+    letters = re.sub(r"[\s.,!?]", "", text)
+    return len(letters) > 10 and re.search(r"(.)\1{5}", letters) is not None
+
+
+def why_not(text: str) -> str:
+    """Why this can't be something a person said, or "" when it can."""
+    if re.search(r"<\|.*?\|>", text):
+        return "timestamp token"
+    if len(text) > 500:
+        return "too long"
+    return "repeats itself" if _repeats(text) else ""
+
+
+def clean_whisper_text(text: str | None, logger) -> str:
+    """What Whisper wrote, or "" when it made it up."""
+    text = (text or "").strip()
+    if not text or dots_or_stars(text):
+        return ""
+    why = "Whisper makes this up in silence" if is_whisper_hallucination(text) else why_not(text)
+    if why:
+        logger.log(f"Left out ({why}): {text}", level="debug")
+        return ""
+    return text
+
+
 class ArgosTranslator:
     """Offline translation using Argos Translate."""
 
@@ -296,21 +326,6 @@ class ArgosTranslator:
             if self.logger:
                 self.logger.log(f"Error getting Argos languages: {e}", level="error")
             return []
-
-
-def _resolve_response_path(data, path: str):
-    """
-    Walk a dot-separated path through nested dicts/lists, e.g.
-    "result.text" -> data["result"]["text"]. Numeric segments index into
-    lists. Raises on a bad path — callers catch and fall back.
-    """
-    node = data
-    for segment in path.split("."):
-        if isinstance(node, list):
-            node = node[int(segment)]
-        else:
-            node = node[segment]
-    return node
 
 
 # ── Whisper Recognizer ────────────────────────────────────────────────────────
@@ -368,6 +383,28 @@ class WhisperRecognizer:
         self.endpoint_url = (endpoint_url or "").strip() or None
         self.response_text_path = (response_text_path or "").strip() or None
 
+    @classmethod
+    def from_settings(cls, s: dict, prefix: str, logger, http=None, fast: bool = False):
+        """
+        The client for `prefix` ("whisper" or "whisper_translate"). `fast`: greedy
+        decoding. Beam search is several times slower on most servers for a
+        little more accuracy, the wrong trade for live captions.
+        """
+        def get(name):
+            return s[f"{prefix}_{name}"]
+
+        return cls(
+            host=get("host"), api_key=get("api_key") or None, model=get("model"),
+            endpoint_url=get("endpoint_url"), response_text_path=get("response_text_path"),
+            best_of=1 if fast else get("best_of"), beam_size=1 if fast else get("beam_size"),
+            initial_prompt=get("initial_prompt") or None,
+            **{name: get(name) for name in (
+                "temperature", "patience", "length_penalty", "suppress_tokens",
+                "condition_on_previous_text", "temperature_increment_on_fallback",
+                "no_speech_threshold", "logprob_threshold", "compression_ratio_threshold")},
+            logger=logger, http=http,
+        )
+
     def _build_data(self, language=None, task="transcribe"):
         data = {
             "model": self.model,
@@ -419,7 +456,7 @@ class WhisperRecognizer:
             # exist at all, so skip the confidence-filtering below entirely
             # and just extract the text at the given path.
             try:
-                value = _resolve_response_path(result, self.response_text_path)
+                value = look_up(result, self.response_text_path)
                 return str(value).strip()
             except (KeyError, IndexError, TypeError, ValueError) as e:
                 if self.logger:

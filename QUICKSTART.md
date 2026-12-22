@@ -3,6 +3,7 @@
 ## With Docker
 
 ```bash
+echo "VT_HOME=true" > .env   # only you or your home; a public site: see README.md, "Who can use it"
 docker compose up -d --build
 ```
 

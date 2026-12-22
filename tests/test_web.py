@@ -1,5 +1,5 @@
 """
-Tests for web.py and the session rules in app_core.py, through the real web
+Tests for web.py and the session rules in sessions.py and registry.py, through the real web
 app: what a visitor can see and do on an open site, and what only the owner can.
 """
 
@@ -26,7 +26,8 @@ for name, stand_in in {
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
-import app_core as core  # noqa: E402
+import registry  # noqa: E402
+import sessions  # noqa: E402
 import settings_schema  # noqa: E402
 import settings_store  # noqa: E402
 import web  # noqa: E402
@@ -49,11 +50,11 @@ def fresh(tmp_path, monkeypatch):
     }))
     for name in ("_new_sessions", "_changes", "_starts", "_key_tries", "_outside_checks", "_unknown_popouts"):
         monkeypatch.setattr(web, name, Rate(per_minute=6000, burst=1000))
-    monkeypatch.setattr(core.POLICY, "public", True)
-    monkeypatch.setattr(core.POLICY, "owner_key", OWNER_KEY)
+    monkeypatch.setattr(registry.POLICY, "public", True)
+    monkeypatch.setattr(registry.POLICY, "owner_key", OWNER_KEY)
     yield
-    for slug in list(core.SESSION_APPS):
-        core.close_session(slug)
+    for slug in list(registry.SESSION_APPS):
+        sessions.close_session(slug)
 
 
 @pytest.fixture
@@ -94,7 +95,7 @@ class TestVisitor:
 
     def test_still_gets_to_use_the_sites_server(self, client):
         slug = boot(client)["session"]
-        app = core.SESSION_APPS[slug]
+        app = registry.SESSION_APPS[slug]
         assert app.settings["whisper_server"] == "site"
         assert app.settings["whisper_api_key"] == ""
         assert app.effective_settings()["whisper_host"] == ADDRESS
@@ -123,21 +124,21 @@ class TestVisitor:
         slug = boot(client)["session"]
         r = client.post(f"/api/session/{slug}/settings", json={"audio_mode": "hardware", "microphone": 1}).json()
         assert set(r["refused"]) == {"audio_mode", "microphone"}
-        assert core.SESSION_APPS[slug].settings["audio_mode"] == "browser_mic"
+        assert registry.SESSION_APPS[slug].settings["audio_mode"] == "browser_mic"
         assert client.post(f"/api/session/{slug}/test-mic", json={"on": True}).status_code == 403
 
     def test_cannot_reach_the_home_network(self, client):
         slug = boot(client)["session"]
         client.post(f"/api/session/{slug}/settings",
                     json={"whisper_server": "own", "whisper_host": "http://127.0.0.1:1"})
-        app = core.SESSION_APPS[slug]
-        assert type(app._http("whisper").get_adapter("http://x")).__name__ == "_PublicOnly"
+        app = registry.SESSION_APPS[slug]
+        assert type(app.http_for("whisper").get_adapter("http://x")).__name__ == "_PublicOnly"
         message = client.post(f"/api/session/{slug}/check", json={"what": "whisper"}).json()["message"]
         assert "Can't reach" in message
 
     def test_a_saved_key_only_goes_to_the_address_it_was_saved_with(self, client, monkeypatch):
         slug = boot(client)["session"]
-        app = core.SESSION_APPS[slug]
+        app = registry.SESSION_APPS[slug]
         sent = []
 
         class Http:
@@ -148,7 +149,7 @@ class TestVisitor:
                 sent.append((url, self.headers.get("Authorization")))
                 return types.SimpleNamespace(status_code=200, close=lambda: None)
 
-        monkeypatch.setattr(app, "_http", lambda service: Http())
+        monkeypatch.setattr(app, "http_for", lambda service: Http())
         change = lambda **s: client.post(f"/api/session/{slug}/settings", json=s).json()  # noqa: E731
         check = lambda: client.post(f"/api/session/{slug}/check", json={"what": "whisper"})  # noqa: E731
         change(whisper_server="own", whisper_host="https://mine.example", whisper_api_key="my-key")
@@ -194,16 +195,16 @@ class TestSomebodyElse:
     def test_cannot_touch_it(self, stranger, theirs, what):
         r = stranger.post(f"/api/session/{theirs}/{what}", json={"what": "whisper", "whisper_host": "https://x.example"})
         assert r.status_code == 403
-        assert theirs in core.SESSION_APPS
-        assert core.SESSION_APPS[theirs].settings["whisper_api_key"] == "their-own-key"
+        assert theirs in registry.SESSION_APPS
+        assert registry.SESSION_APPS[theirs].settings["whisper_api_key"] == "their-own-key"
 
     def test_cannot_send_sound_to_it(self, stranger, theirs):
         with pytest.raises(WebSocketDisconnect), stranger.websocket_connect(f"/ws/{theirs}"):
             pass
 
     def test_nor_after_a_restart(self, stranger, client, theirs):
-        settings_store._write_settings(theirs, core.SESSION_APPS[theirs].settings)
-        core.close_session(theirs)
+        settings_store._write_settings(theirs, registry.SESSION_APPS[theirs].settings)
+        sessions.close_session(theirs)
         assert stranger.get("/api/boot", params={"session": theirs}).status_code == 403
         page = boot(client, theirs)
         assert page["session"] == theirs and page["saved_keys"] == ["whisper_api_key"]
@@ -220,34 +221,34 @@ class TestSomebodyElse:
 class TestLimits:
     def running(self, client, ip="8.8.8.8"):
         slug = boot(client)["session"]
-        app = core.SESSION_APPS[slug]
+        app = registry.SESSION_APPS[slug]
         app.ip = ip
         return app
 
     def test_places(self, client, monkeypatch):
-        monkeypatch.setattr(core.POLICY, "max_listeners", 2)
-        monkeypatch.setattr(core.POLICY, "max_listeners_per_ip", 0)
+        monkeypatch.setattr(registry.POLICY, "max_listeners", 2)
+        monkeypatch.setattr(registry.POLICY, "max_listeners_per_ip", 0)
         apps = [self.running(client) for _ in range(3)]
-        assert [core._claim_place(a) is None for a in apps] == [True, True, False]
+        assert [registry.claim_place(a) is None for a in apps] == [True, True, False]
         apps[0].starting = False
-        assert core._claim_place(apps[2]) is None
+        assert registry.claim_place(apps[2]) is None
 
     def test_places_for_one_address(self, client, monkeypatch):
-        monkeypatch.setattr(core.POLICY, "max_listeners", 10)
-        monkeypatch.setattr(core.POLICY, "max_listeners_per_ip", 1)
+        monkeypatch.setattr(registry.POLICY, "max_listeners", 10)
+        monkeypatch.setattr(registry.POLICY, "max_listeners_per_ip", 1)
         a, b, c = self.running(client), self.running(client), self.running(client, "9.9.9.9")
-        assert core._claim_place(a) is None
-        assert core._claim_place(b) is not None
-        assert core._claim_place(c) is None
+        assert registry.claim_place(a) is None
+        assert registry.claim_place(b) is not None
+        assert registry.claim_place(c) is None
 
     def test_the_owner_always_has_a_place(self, client, owner, monkeypatch):
-        monkeypatch.setattr(core.POLICY, "max_listeners", 1)
-        assert core._claim_place(self.running(client)) is None
+        monkeypatch.setattr(registry.POLICY, "max_listeners", 1)
+        assert registry.claim_place(self.running(client)) is None
         boot(owner)
-        assert core._claim_place(core.SESSION_APPS["main"]) is None
+        assert registry.claim_place(registry.SESSION_APPS["main"]) is None
 
     def test_a_turn_ends(self, client, monkeypatch):
-        monkeypatch.setattr(core.POLICY, "max_minutes", 60)
+        monkeypatch.setattr(registry.POLICY, "max_minutes", 60)
         app = self.running(client)
         stopped = []
         monkeypatch.setattr(app, "stop_recognition", lambda reason=None: stopped.append(reason))
@@ -263,19 +264,19 @@ class TestLimits:
 
     def test_the_sites_server_is_shared_out(self, client, owner):
         app = self.running(client)
-        slots = core._SITE_SLOTS["whisper"]
-        taken = [slots.acquire(blocking=False) for _ in range(core.POLICY.server_slots)]
+        slots = registry.SITE_SLOTS["whisper"]
+        taken = [slots.acquire(blocking=False) for _ in range(registry.POLICY.server_slots)]
         try:
-            assert app._on_site_server("whisper", lambda: "text", wait=0) == ""
+            assert app.on_site_server("whisper", lambda: "text", wait=0) == ""
             boot(owner)
-            assert core.SESSION_APPS["main"]._on_site_server("whisper", lambda: "text", wait=0) == "text"
+            assert registry.SESSION_APPS["main"].on_site_server("whisper", lambda: "text", wait=0) == "text"
         finally:
             for _ in filter(None, taken):
                 slots.release()
-        assert app._on_site_server("whisper", lambda: "text", wait=0) == "text"
+        assert app.on_site_server("whisper", lambda: "text", wait=0) == "text"
 
     def test_sessions(self, client, monkeypatch):
-        monkeypatch.setattr(core.POLICY, "max_sessions", 1)
+        monkeypatch.setattr(registry.POLICY, "max_sessions", 1)
         boot(client)
         assert client.get("/api/boot").status_code == 503
 
@@ -317,15 +318,15 @@ class TestOwner:
     @pytest.mark.parametrize("address, key", settings_schema.KEY_OF_ADDRESS.items())
     def test_a_key_does_not_follow_to_another_address(self, owner, address, key):
         boot(owner)
-        core.SESSION_APPS["main"].settings[key] = SECRET
+        registry.SESSION_APPS["main"].settings[key] = SECRET
         r = owner.post("/api/session/main/settings", json={address: "https://other.example"}).json()
         assert r["forgotten"] == [key]
-        assert core.SESSION_APPS["main"].settings[key] == ""
+        assert registry.SESSION_APPS["main"].settings[key] == ""
 
     def test_every_key_field_is_hidden(self, owner):
         boot(owner)
         for key in settings_schema.SECRET_KEYS:
-            core.SESSION_APPS["main"].settings[key] = f"{SECRET}-{key}"
+            registry.SESSION_APPS["main"].settings[key] = f"{SECRET}-{key}"
         answers = [owner.get("/api/boot"), owner.get("/api/session/main/state"), owner.get("/api/session/main/log"),
                    owner.get("/api/sessions"), owner.post("/api/session/main/settings", json={"vad_threshold": -20})]
         assert all(r.status_code == 200 and SECRET not in r.text for r in answers)
@@ -349,8 +350,8 @@ def test_a_forgotten_setting_keeps_the_owners_side_shut(client, monkeypatch):
     for name in ("VT_HOME", "VT_OWNER_KEY"):
         monkeypatch.delenv(name, raising=False)
     fresh = Policy()
-    monkeypatch.setattr(core.POLICY, "public", fresh.public)
-    monkeypatch.setattr(core.POLICY, "owner_key", fresh.owner_key)
+    monkeypatch.setattr(registry.POLICY, "public", fresh.public)
+    monkeypatch.setattr(registry.POLICY, "owner_key", fresh.owner_key)
     page = boot(client)
     assert page["visitor"] and not page["owner"] and page["session"] != "main"
     assert client.get("/api/boot", params={"session": "main"}).status_code == 403
@@ -364,7 +365,7 @@ class TestAtHome:
 
     @pytest.fixture(autouse=True)
     def home(self, monkeypatch):
-        monkeypatch.setattr(core.POLICY, "public", False)
+        monkeypatch.setattr(registry.POLICY, "public", False)
 
     def test_opens_main(self, client):
         page = boot(client)
@@ -378,13 +379,45 @@ class TestAtHome:
 
     def test_a_server_at_home_is_fine(self, client):
         boot(client)
-        assert core.SESSION_APPS["main"]._http("whisper") is None
+        assert registry.SESSION_APPS["main"].http_for("whisper") is None
 
 
-def test_captions_cannot_carry_markup(client):
-    app = core.SESSION_APPS[boot(client)["session"]]
-    html = app.get_display_html("<script>alert(1)</script>", "<img src=x onerror=alert(1)>")
-    assert "<script>" not in html and "<img" not in html
+def test_captions_are_data_and_the_look_is_css(client):
+    page = boot(client)
+    app = registry.SESSION_APPS[page["session"]]
+    state = f"/api/session/{page['session']}/state"
+    app.subtitles.set_interim("<script>alert(1)</script>")
+    first = client.get(state).json()
+    assert first["recognized"] == "<script>alert(1)</script>" and "<script" not in first["look"]["css"]
+    # The CSS comes once, and again when the look changes.
+    key = first["look"]["key"]
+    assert "css" not in client.get(state, params={"look": key}).json()["look"]
+    client.post(f"/api/session/{page['session']}/settings", json={"recognized_font_size": 60})
+    assert "60px" in client.get(state, params={"look": key}).json()["look"]["css"]
+
+
+def test_the_popout_shows_the_same(client):
+    page = boot(client)
+    app = registry.SESSION_APPS[page["session"]]
+    app.subtitles.set_interim("hello")
+    popout = client.get(f"/popout/{page['popout']['id']}")
+    assert "script-src 'self';" in popout.headers["content-security-policy"]
+    assert "frame-ancestors" not in popout.headers["content-security-policy"]
+    data = client.get(f"/popout_data/{page['popout']['id']}").json()
+    state = client.get(f"/api/session/{page['session']}/state").json()
+    assert data["recognized"] == "hello" and data["look"] == state["look"]
+    assert data["style_key"]
+
+
+def test_each_speaker_has_a_line(owner):
+    boot(owner)
+    app = registry.SESSION_APPS["main"]
+    app.settings["audio_mode"] = "discord"
+    app.speaker_board.set_info("7", "Ana")
+    app._caption("final", "hola", None, "7")
+    data = owner.get("/popout_data/mystream").json()
+    assert [(r["name"], r["rec"]) for r in data["speakers"]] == [("Ana", "hola")]
+    assert app.transcript.since(0)[-1]["who"] == "Ana"
 
 
 def test_reset_brings_back_a_visitors_start(client):

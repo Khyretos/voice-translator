@@ -7,9 +7,10 @@ import threading
 import pytest
 import requests
 import test_web
-from test_web import boot, client, core, fresh, owner  # noqa: F401
+from test_web import boot, client, fresh, owner, registry  # noqa: F401
 
 from problems import explain
+from recognizers import WhisperRecognizer
 from settings_schema import server_from_env
 
 
@@ -42,29 +43,29 @@ def server():
 @pytest.mark.parametrize("mode", ["ai", "libretranslate", "whisper"])
 def test_a_refused_key_is_said_on_the_page_only(owner, server, mode):  # noqa: F811
     boot(owner)
-    app = core.SESSION_APPS["main"]
+    app = registry.SESSION_APPS["main"]
     service = "whisper_translate" if mode == "whisper" else mode
     app.settings.update({"translation_mode": mode, f"{service}_server": "own", f"{service}_host": server.url})
     state = lambda: owner.get("/api/session/main/state").json()  # noqa: E731
     server.status = 401
-    assert app._translate("hello", b"\0\0" * 1600) == ""
+    assert app.translation.translate("hello", b"\0\0" * 1600) == ""
     assert state()["problem"]["part"] == "translation"
     assert "refuses the key" in state()["problem"]["text"]
     server.status = 200
-    assert app._translate("hello", b"\0\0" * 1600) == "hola"
+    assert app.translation.translate("hello", b"\0\0" * 1600) == "hola"
     assert state()["problem"] is None
 
 
 def test_speech_that_fails(owner, server):  # noqa: F811
     boot(owner)
-    app = core.SESSION_APPS["main"]
+    app = registry.SESSION_APPS["main"]
     app.settings["whisper_host"] = server.url
     server.status = 503
-    whisper = app.make_whisper_recognizer()
-    assert app._whisper_transcribe(whisper, b"\0\0" * 1600, interim=False) == ""
+    whisper = WhisperRecognizer.from_settings(app.settings, "whisper", app.logger)
+    assert app.whisper_transcribe(whisper, b"\0\0" * 1600, interim=False) == ""
     assert app.problems["speech"] == "The Whisper server answered with an error (503)."
     server.status = 200
-    assert app._whisper_transcribe(whisper, b"\0\0" * 1600, interim=False) == "hola"
+    assert app.whisper_transcribe(whisper, b"\0\0" * 1600, interim=False) == "hola"
     assert not app.problems
 
 
@@ -90,20 +91,20 @@ class TestServersFromEnv:
     def test_used_by_default_and_never_shown(self, owner, client, server):  # noqa: F811
         for who in (owner, client):
             page = boot(who)
-            app = core.SESSION_APPS[page["session"]]
+            app = registry.SESSION_APPS[page["session"]]
             app.settings["translation_mode"] = "ai"
             assert page["settings"]["ai_server"] == "site"
             assert "from-the-env" not in json.dumps(page) and server.url not in json.dumps(page)
-            assert app._translate("hello") == "hola"
+            assert app.translation.translate("hello") == "hola"
             assert server.keys.pop() == "Bearer from-the-env"
             assert app.settings["ai_api_key"] == ""
 
     def test_the_key_only_goes_to_its_own_address(self, owner, server):  # noqa: F811
         boot(owner)
-        app = core.SESSION_APPS["main"]
+        app = registry.SESSION_APPS["main"]
         owner.post("/api/session/main/settings", json={
             "translation_mode": "ai", "ai_server": "own", "ai_host": server.url + "/elsewhere"})
-        app._translate("hello")
+        app.translation.translate("hello")
         assert server.keys == [None]
 
     def test_no_address_means_no_server(self, monkeypatch):

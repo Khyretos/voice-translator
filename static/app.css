@@ -74,7 +74,7 @@ main { display: grid; gap: 18px; padding: 22px var(--gut) 60px; min-width: 0; }
 .screen:has(.hello[hidden]) .kk-aurora { display: none; }
 .screen > * { grid-area: 1 / 1; }
 .screen.see-through { background: repeating-conic-gradient(color-mix(in srgb, var(--field-line) 26%, var(--bg-2)) 0 25%, var(--bg-2) 0 50%) 0 / 28px 28px; }
-#captions { display: grid; max-height: 60vh; overflow: hidden; overflow-wrap: anywhere; }
+#captions { max-height: 60vh; overflow: hidden; }
 .hello { align-self: center; justify-self: center; padding: 28px; text-align: center; font-size: 18px; color: var(--ink); }
 .hello .big { font-size: clamp(34px, 6vw, 62px); font-weight: 800; letter-spacing: -.035em; line-height: 1.12; margin-bottom: 10px; }
 .hello .ask { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 22px; }

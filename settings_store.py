@@ -49,7 +49,7 @@ def _migrate_vad_threshold_in_place(data: dict) -> dict:
 def load_saved_settings(slug: str, seed: bool = True) -> dict:
     """
     Load persisted settings for this slug. Returns empty dict on failure.
-    `seed=False`: only its own file, for a visitor (see app_core.visitor_start).
+    `seed=False`: only its own file, for a visitor (see registry.visitor_start).
 
     If this slug has never been saved before, seed it from the "main"
     session's *current* settings — so any new named session starts from
@@ -120,8 +120,11 @@ def _write_settings(slug: str, data: dict):
     """Actually write settings to disk (called from timer thread)."""
     try:
         SETTINGS_DIR.mkdir(exist_ok=True)
-        with open(_settings_path(slug), "w") as f:
-            json.dump(data, f, indent=2)
+        path = _settings_path(slug)
+        # Whole or not at all: a restart halfway must not leave half a file.
+        unfinished = path.with_suffix(".tmp")
+        unfinished.write_text(json.dumps(data, indent=2))
+        unfinished.replace(path)
     except Exception as e:
         print(f"[WARNING] Could not save settings for '{slug}': {e}")
 

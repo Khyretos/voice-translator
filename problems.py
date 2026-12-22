@@ -24,3 +24,13 @@ def explain(server: str, failure) -> str:
     if isinstance(failure, requests.exceptions.ConnectionError):
         return f"Can't reach the {server} server. Check that it's on and that its address is right."
     return f"The {server} server gave an answer that makes no sense here."
+
+
+def look_up(data, path: str):
+    """
+    Follow a path like "choices.0.message.content" through an answer. Raises
+    KeyError, IndexError, TypeError or ValueError when it isn't there.
+    """
+    for step in path.split("."):
+        data = data[int(step)] if isinstance(data, list) else data[step]
+    return data

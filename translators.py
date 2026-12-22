@@ -1,14 +1,9 @@
 import json as _json
+import re
 
 import requests
 
-from problems import NotTranslated, explain
-
-try:
-    import translators as ts
-except ImportError:
-    ts = None
-
+from problems import NotTranslated, explain, look_up
 
 # ── Defaults for the AI-translation prompt/request/response shape ────────────
 # All three are user-editable via settings (ai_translation_prompt_template,
@@ -32,29 +27,12 @@ DEFAULT_AI_REQUEST_BODY_TEMPLATE = _json.dumps(
 DEFAULT_AI_RESPONSE_TEXT_PATH = "choices.0.message.content"
 
 
-def _resolve_path(data, path: str):
-    """
-    Walk a dot-separated path through nested dicts/lists, e.g.
-    "choices.0.message.content" → data["choices"][0]["message"]["content"].
-    Numeric segments index into lists; anything else is a dict key. Raises
-    (KeyError/IndexError/TypeError) on a bad path — callers catch and fall
-    back to the default path.
-    """
-    node = data
-    for segment in path.split("."):
-        if isinstance(node, list):
-            node = node[int(segment)]
-        else:
-            node = node[segment]
-    return node
-
-
 class TranslationService:
     """Handles translation using different backends"""
 
     def __init__(self, settings: dict, logger, http=None):
         self.settings = settings
-        self.http = http or requests
+        self.http = http or requests.Session()
         self.logger = logger
 
     def translate(self, text: str, source_lang: str, target_lang: str) -> str:
@@ -76,39 +54,21 @@ class TranslationService:
         return ""
 
     def _build_ai_prompt(self, text: str, source_lang: str, target_lang: str) -> str:
-        """Fill in the (possibly user-edited) prompt template, falling back
-        to the default template if the custom one is malformed (e.g. missing
-        a required {text} placeholder, or containing an unknown one)."""
+        """Fill in the prompt, your own or the standard one."""
         template = (
             self.settings.get("ai_translation_prompt_template")
             or DEFAULT_AI_PROMPT_TEMPLATE
         )
-        try:
-            return template.format(
-                source_lang=source_lang, target_lang=target_lang, text=text
-            )
-        except (KeyError, IndexError) as e:
-            self.logger.log(
-                f"Custom AI prompt template is invalid ({e}) — falling back to "
-                f"the default. Check for a typo'd placeholder (only "
-                f"{{source_lang}}, {{target_lang}}, {{text}} are supported).",
-                level="warning",
-            )
-            return DEFAULT_AI_PROMPT_TEMPLATE.format(
-                source_lang=source_lang, target_lang=target_lang, text=text
-            )
+        # Not str.format(): a prompt may hold braces, and somebody else's prompt
+        # must not be able to do more than put these three words in.
+        values = {"{source_lang}": source_lang, "{target_lang}": target_lang, "{text}": text}
+        return re.sub("|".join(map(re.escape, values)), lambda m: values[m[0]], template)
 
     def _resolve_ai_endpoint_url(self, host: str) -> str:
         """
         Full endpoint URL, in priority order:
         1. ai_endpoint_url setting, if set — used verbatim, no guessing.
-        2. Legacy auto-derivation from ai_host/host (kept for backward
-           compatibility with existing configs) — fixed to append
-           /v1/chat/completions (the actual OpenAI/Ollama-compatible path;
-           this previously appended /v3/chat/completions, which is not a
-           real endpoint on any standard OpenAI-compatible server and would
-           silently 404 unless ai_host already happened to include the full
-           path itself).
+        2. ai_host with /v1/chat/completions added, unless it already ends in that.
         """
         override = (self.settings.get("ai_endpoint_url") or "").strip()
         if override:
@@ -165,16 +125,16 @@ class TranslationService:
             self.settings.get("ai_response_text_path") or DEFAULT_AI_RESPONSE_TEXT_PATH
         )
         try:
-            value = _resolve_path(result, path)
+            value = look_up(result, path)
             return str(value).strip()
-        except (KeyError, IndexError, TypeError) as e:
+        except (KeyError, IndexError, TypeError, ValueError) as e:
             if path != DEFAULT_AI_RESPONSE_TEXT_PATH:
                 self.logger.log(
                     f"Custom AI response path '{path}' didn't resolve ({e}) — "
                     f"trying the default path '{DEFAULT_AI_RESPONSE_TEXT_PATH}'.",
                     level="warning",
                 )
-                value = _resolve_path(result, DEFAULT_AI_RESPONSE_TEXT_PATH)
+                value = look_up(result, DEFAULT_AI_RESPONSE_TEXT_PATH)
                 return str(value).strip()
             raise
 

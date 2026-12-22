@@ -3,7 +3,7 @@
 A session is a name. One name is one set of settings, one transcript and one address for OBS.
 
 - `https://<your site>/?session=my-stream` or `https://<your site>/my-stream` opens it.
-- With no name you get `main`. On an [open site](./README.md#-who-can-use-it) a visitor gets a new
+- With no name you get `main`. On an [open site](./README.md#who-can-use-it) a visitor gets a new
   private one instead, with a random name.
 - The page puts the name in the address bar, so you can bookmark it.
 - The same address in another tab, browser or device is the same session, also while it listens.

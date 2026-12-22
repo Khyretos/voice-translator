@@ -2,7 +2,7 @@
 
 ## Argos Translate Issues
 
-### "Argos not available" or translation returns placeholder
+### "Argos isn't installed" or "doesn't have this language yet"
 
 - Ensure `argostranslate` is installed (`pip install argostranslate`).
 - Download required language pairs with `download_argos_model.py`.
@@ -56,9 +56,8 @@
 
 ### Translation not working
 
-- For **AI** mode, check the API endpoint and key.
-- For **LibreTranslate**, ensure the service is running and the API key (if any) is correct.
-- For **Argos**, verify the language pair is installed.
+The page names the server and what is wrong with it. **Open settings** next to the message goes to the right
+place. A key is removed when its address changes: type it again.
 
 ### Docker audio issues
 
@@ -103,7 +102,7 @@ This session is the owner's. Type the owner key
 
 ### "All places are taken" or "You already have other sessions listening"
 
-The limits for visitors. See [Who can use it](./README.md#-who-can-use-it). If everybody counts as
+The limits for visitors. See [Who can use it](./README.md#who-can-use-it). If everybody counts as
 one address, the reverse proxy doesn't pass `X-Forwarded-For`.
 
 ### "Can't reach that server" for a server that works

@@ -1,4 +1,4 @@
-"""Voice Translator: start the web server. The app is in app_core.py, the web side in web.py."""
+"""Voice Translator: start the web server. See REFACTOR.md for where the rest is."""
 
 import argparse
 import os
@@ -6,7 +6,7 @@ import os
 import uvicorn
 
 from access import protect_own_hosts
-from app_core import POLICY
+from registry import POLICY
 from web import create_app
 
 LOG_CONFIG = {

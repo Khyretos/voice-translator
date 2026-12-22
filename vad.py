@@ -1,25 +1,12 @@
 """
 Frame-level Voice Activity Detection with integrated vectorized preprocessing.
-Extracted from voice_translator.py during the module-split refactor — see
-REFACTOR.md. Only depends on numpy and (optionally) webrtcvad.
+Only depends on numpy and (optionally) webrtcvad.
 """
 
 import numpy as np
 
-# ── Fast Voice Activity Detector ─────────────────────────────────────────────
-# Primary backend: webrtcvad (pip install webrtcvad) — microsecond-fast per frame
-# Fallback:        optimised RMS energy check
-#
-# Design for minimum dispatch latency:
-#   • 10 ms frames at 16 kHz (160 samples = 320 bytes) — smallest webrtcvad unit
-#   • 3-frame pre-roll (30 ms) so speech onset is never clipped
-#   • 3 consecutive speech frames required to open a segment (30 ms min utterance)
-#   • 2 consecutive silence frames trigger immediate dispatch (20 ms end-of-speech)
-#   → total overhead after last spoken word: ~20 ms
-#
-# Only one user-tunable parameter: threshold 0.0–1.0
-#   webrtcvad: maps to aggressiveness 0 (sensitive) … 3 (strict)
-#   RMS fallback: maps to energy floor 0.002 … 0.05
+# Sound is looked at in frames of 10 ms. A frame is speech when it is loud enough
+# (threshold_db) and, if webrtcvad is installed, also sounds like speech.
 
 _WRTCVAD_AVAILABLE = False
 try:
@@ -75,7 +62,7 @@ class FastVAD:
     so per-callback overhead is ~0.04 ms regardless of block size.
     Works identically for Vosk, Whisper, and Moonshine (engine-agnostic).
 
-    Hot-reloadable: update_threshold / update_end_silence_ms / update_noise_filter
+    The update_... methods work while it runs.
     """
 
     # ── constants cached at class level ──────────────────────────────────────
@@ -164,13 +151,7 @@ class FastVAD:
             else 8.0 + (1.0 - self._filter_level) * 40.0
         )
 
-    def update_noise_filter(self, level):
-        self._set_noise_filter(level)
-
     def update_noise_filter_threshold(self, level):
-        self._set_noise_filter(level)
-
-    def set_noise_filter_threshold(self, level):
         self._set_noise_filter(level)
 
     # ── state ─────────────────────────────────────────────────────────────────
@@ -426,20 +407,3 @@ class FastVAD:
             seg = b"".join(self._segment)
         self._reset()
         return seg
-
-    def is_speech_rms(self, audio_bytes: bytes) -> bool:
-        """Simple energy gate for Vosk (no state change)."""
-        s = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32) / 32768.0
-        return float(np.sqrt(np.mean(s**2))) > self._rms_floor
-
-    # Backward-compat stubs
-    def _rms(self, frame: bytes) -> float:
-        s = np.frombuffer(frame, dtype=np.int16).astype(np.float32) / 32768.0
-        return float(np.sqrt(np.mean(s**2)))
-
-    def is_noise_by_spectrum(self, frame: bytes) -> bool:
-        """Kept for backward compat."""
-        raw = np.frombuffer(frame, dtype=np.int16).astype(np.float32) / 32768.0
-        e = float(np.mean(raw**2)) + 1e-10
-        st = 0.85 * self._st_energy + 0.15 * e
-        return (st / max(self._lt_energy, 1e-10)) > self._transient_ratio
