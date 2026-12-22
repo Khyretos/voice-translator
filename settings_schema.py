@@ -245,6 +245,9 @@ def server_from_env(service: str) -> dict:
     model = os.environ.get(f"{name}_MODEL", "").strip()
     if model and f"{service}_model" in BY_KEY:
         found[f"{service}_model"] = model
+    body = os.environ.get(f"{name}_BODY", "").strip()
+    if body and f"{service}_request_body_template" in BY_KEY:
+        found[f"{service}_request_body_template"] = body
     return found
 
 

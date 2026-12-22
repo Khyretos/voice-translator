@@ -177,6 +177,8 @@ The Whisper, AI and LibreTranslate servers can be set in `.env`, so a key is nev
 
 - Use the address as the container sees it, so a server that only answers at home works too.
 - They are then **This site's** servers, chosen by default in your own sessions.
+- `VT_AI_BODY` (optional) is the whole request to the AI server as JSON, with `__MODEL__` and `__PROMPT__` in it.
+  Use it to turn off a model's thinking, which is too slow for captions: see `.env.example`.
 - They come before what is typed in `main`. An empty key means the server needs none.
 
 When a server fails, the page says so and why. The captions go on without the translation, and nothing

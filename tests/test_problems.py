@@ -107,6 +107,14 @@ class TestServersFromEnv:
         app.translation.translate("hello")
         assert server.keys == [None]
 
+    def test_its_own_request(self, owner, server, monkeypatch):  # noqa: F811
+        monkeypatch.setenv("VT_AI_BODY", '{"model": "__MODEL__", "messages": [{"content": "__PROMPT__"}], "extra": 1}')
+        boot(owner)
+        service = registry.SESSION_APPS["main"].translation._client("ai", {
+            **registry.SESSION_APPS["main"].effective_settings(), "translation_mode": "ai"})
+        body = json.loads(service._build_ai_request_body("some-model", 'say "hi"'))
+        assert body == {"model": "some-model", "messages": [{"content": 'say "hi"'}], "extra": 1}
+
     def test_no_address_means_no_server(self, monkeypatch):
         monkeypatch.delenv("VT_AI_HOST")
         assert server_from_env("ai") == {}

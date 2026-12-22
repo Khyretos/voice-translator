@@ -32,6 +32,7 @@ services:
       VT_AI_HOST: ${VT_AI_HOST:-}
       VT_AI_KEY: ${VT_AI_KEY:-}
       VT_AI_MODEL: ${VT_AI_MODEL:-}
+      VT_AI_BODY: ${VT_AI_BODY:-}
       VT_LIBRETRANSLATE_HOST: ${VT_LIBRETRANSLATE_HOST:-}
       VT_LIBRETRANSLATE_KEY: ${VT_LIBRETRANSLATE_KEY:-}
       # Visitors get private sessions, within limits. Only for you or your home: VT_HOME=true (README.md).
