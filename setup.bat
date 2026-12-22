@@ -74,8 +74,6 @@ if errorlevel 1 (
     if errorlevel 1 set "PIP_FAILED=1"
     pip install requests
     if errorlevel 1 set "PIP_FAILED=1"
-    pip install translators
-    if errorlevel 1 set "PIP_FAILED=1"
     pip install fastapi uvicorn websockets
     if errorlevel 1 set "PIP_FAILED=1"
     pip install argostranslate

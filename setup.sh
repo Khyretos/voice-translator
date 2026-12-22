@@ -59,7 +59,6 @@ if ! pip install -r requirements.txt; then
 	pip install sounddevice --break-system-packages 2>/dev/null || pip install sounddevice || echo "⚠️  sounddevice installation had issues"
 	pip install "numpy<2.0" --break-system-packages 2>/dev/null || pip install "numpy<2.0" || echo "⚠️  numpy installation had issues"
 	pip install requests --break-system-packages 2>/dev/null || pip install requests || echo "⚠️  requests installation had issues"
-	pip install translators --break-system-packages 2>/dev/null || pip install translators || echo "⚠️  translators installation had issues"
 
 	pip install fastapi uvicorn websockets --break-system-packages 2>/dev/null || pip install fastapi uvicorn websockets || echo "⚠️  web server installation had issues"
 fi
