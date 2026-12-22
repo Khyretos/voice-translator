@@ -19,8 +19,8 @@ jobs:
     container:
       image: oxsecurity/megalinter-python:v9
     env:
-      # Ollama on the PC through the relay on the server (a LAN address, so either runner reaches it)
-      OLLAMA_URL: http://model-server:11435/v1/chat/completions
+      # The home model server; its address is a secret of this repository
+      OLLAMA_URL: ${{ secrets.LINT_AI_URL }}
       CI_RAW: ${{ github.server_url }}/khyretos/kompas-ci/raw/branch/main
       DEFAULT_WORKSPACE: ${{ github.workspace }}
       EXTENDS: ${{ github.server_url }}/khyretos/kompas-ci/raw/branch/main/mega-linter.base.yml
