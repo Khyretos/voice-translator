@@ -1,97 +1,44 @@
-# 🚀 QUICK START GUIDE
+# Quick start
 
-## What's New
-
-- **Argos Translate** – offline translation (no internet needed)
-- **Whisper API** – use a Whisper server for transcription/translation
-- **Multiple translation backends** – AI, LibreTranslate, internal, whisper_translate
-- **Pop‑out display** – perfect for OBS overlays; the popout ID is saved, so the OBS URL survives restarts
-- **Named sessions** – `?session=<name>` gives you a session with its own saved settings that survives reloads and reconnects
-- **Discord voice channel** – caption everyone in a Discord call separately, with avatars ([DISCORD.md](./DISCORD.md))
-- **Live Whisper** – captions while you talk, never piling up behind a slow server
-
-## Fastest Way to Get Started
-
-### 1. Run the setup script
-
-**Linux/macOS:**
-
-```Bash
-chmod +x setup.sh
-./setup.sh
-```
-
-Windows:
-
-```text
-setup.bat
-```
-
-### 2. Download a Vosk model (for offline recognition)
+## With Docker
 
 ```bash
-# Activate virtual environment (if not already)
-source venv/bin/activate # or venv\Scripts\activate on Windows
-python download_vosk_models.py --lang en-us --small # current small (~40 MB) English model
-python download_vosk_models.py --list                # everything available
+echo "VT_HOME=true" > .env   # only you or your home; a public site: see README.md, "Who can use it"
+docker compose up -d --build
 ```
 
-### 3. (Optional) Download Argos models for offline translation
+Open `http://localhost:7860`. The first start downloads a small English model.
+
+## Without Docker
 
 ```bash
-python download_argos_model.py en es # English → Spanish
-python download_argos_model.py --common # common language pairs
+./setup.sh            # Windows: setup.bat
+source venv/bin/activate
+python download_vosk_models.py --lang en-us --small   # speech, about 40 MB
+python download_argos_model.py en es                  # translation, optional
+python voice_translator.py --home                     # Windows: start.bat
 ```
 
-### 4. Start the app
+Open `http://localhost:7860`.
 
-```bash
-python voice_translator.py
-```
+## First time
 
-(or `start.bat` on Windows). With Docker instead: `docker compose up -d --build`.
+1. **Listen to**: your microphone, a tab or screen, a Discord call, or a sound card in the server
+2. **Speech engine**: Vosk works right away, Whisper is more accurate and needs a server
+3. **Spoken language**: what the chosen engine knows
+4. **Translate to**: a language, or don't translate
+5. **Start**
 
-Open your browser to `http://localhost:7860`.
+A browser only gives a microphone to `https://` pages and to `localhost`.
 
-### First‑Time UI Setup
+## In OBS
 
-1. **Choose Recognition Engine** (Vosk recommended for offline)
+1. Copy the address under **Put it on your stream**
+2. Add a **Browser** source and paste it
+3. Choose a look under **Settings → Captions**
 
-2. **Select a Vosk model** from the dropdown
+## Next
 
-3. **Pick your audio source**: a server audio device, this browser's microphone,
-   a shared browser tab / system audio, or a Discord voice channel
-
-4. **Enable Translation** and choose a mode:
-   - **Argos** – offline, requires models
-
-   - **AI** – for Ollama/OpenAI
-
-   - **Whisper Translate** – if you have a Whisper server
-
-   - **LibreTranslate** – self‑hosted or cloud
-
-   - **Internal** – easiest (uses Google Translate)
-
-5. **Set languages** (e.g., source: en-US, target: es)
-
-6. Click **Start**
-
-### OBS Integration
-
-1. After starting, copy the **Popout** URL from the UI.
-
-2. In OBS, add a **Browser Source** and paste the URL.
-
-3. Set width/height (e.g., 1920×200 for a caption bar, or 1920×1080 with
-   **Vertical position: Bottom** for subtitles over the whole stream).
-
-4. (Optional) For a background only behind the text instead of the whole
-   source, set **Background → Behind text only** in the display settings
-   (adjust **Background opacity** for a see-through box).
-
-### Next Steps
-
-- Read the full [README.md](./README.md) for detailed configuration.
-- Check [CONFIG_EXAMPLES.txt](./CONFIG_EXAMPLES.txt) for ready‑to‑use setups.
-- If something doesn't work, see [TROUBLESHOOTING.md](./TROUBLESHOOTING.md).
+- [README.md](./README.md): everything else, also how to leave it open to everyone
+- [CONFIG_EXAMPLES.txt](./CONFIG_EXAMPLES.txt): ready-to-use setups
+- [TROUBLESHOOTING.md](./TROUBLESHOOTING.md): when something doesn't work

@@ -56,11 +56,6 @@ moonshine_models/
 # Fonts
 fonts/
 
-# Gradio
-gradio_cached_examples/
-flagged/
-.gradio
-
 # Environment variables
 .env
 .env.local

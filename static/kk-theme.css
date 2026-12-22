@@ -1,0 +1,126 @@
+/* Kreative Kompas themes. Shared by the main site and the tool pages.
+   Load this file and kk-theme.js in <head>, and kk-fx.css after it. Use the variables,
+   never raw colours. html[data-kk] is one of: light, dark, kompas-light, kompas-dark.
+
+   Colours, see brand/palette.md:
+   1. the original logo files: purple, orange, near-black, white
+   2. the designer's kk-fx files: electric violet and pink, for glow, light and hover only
+   3. the three dark purple backgrounds of Kompas dark, kept on purpose
+   Everything else is a mix of those. Do not add others.
+
+   --ink, --ink-2   text, and nothing else is text
+   --mark           icons and small marks          --live  bars and lights that show a running thing
+   --accent         main buttons (text: --on-accent)
+   --accent-2       buttons on a purple band (text: --on-accent-2)
+   --pick           the chosen row or tab (text: --ink)
+   --field          a filled band (text: --on-field)
+   --glow           the designer's soft light behind the top of a page */
+
+:root {
+  --kk-purple: #5c398e;
+  --kk-orange: #f3941f;
+  --kk-black: #1d1d1b;
+  --kk-white: #ffffff;
+  --kk-v: #bf4eff;
+  --kk-p: #f15bb5;
+  --kk-o: var(--kk-orange);
+  /* The backgrounds of Kompas dark, from the older website. Kept on purpose, 2026-12-22. */
+  --kk-night: #0c0917;
+  --kk-night-2: #1c1329;
+  --kk-night-3: #2c1f3f;
+  background-color: var(--bg);
+}
+
+/* Dark: what Kompas dark and Dark share. Orange fills with near-black text. */
+:root,
+:root[data-kk$="dark"] {
+  color-scheme: dark;
+  --bg: var(--kk-night);
+  --bg-2: var(--kk-night-2);
+  --surface: var(--kk-night-3);
+  --ink: var(--kk-white);
+  --ink-2: color-mix(in srgb, var(--kk-white) 80%, var(--bg));
+  --line: color-mix(in srgb, var(--kk-purple) 70%, color-mix(in srgb, var(--kk-white) 34%, transparent));
+  --field: var(--kk-purple);
+  --on-field: var(--kk-white);
+  --field-line: color-mix(in srgb, var(--kk-purple) 72%, var(--kk-white));
+  --accent: var(--kk-orange);
+  --on-accent: var(--kk-black);
+  --accent-hover: color-mix(in srgb, var(--kk-orange) 86%, var(--kk-white));
+  --shine: 60%;
+  --mark: var(--kk-orange);
+  --live: var(--kk-orange);
+  --pick: color-mix(in srgb, var(--kk-orange) 18%, transparent);
+  --map: var(--kk-purple);
+  --focus: var(--kk-orange);
+}
+:root[data-kk="dark"] {
+  --bg: var(--kk-black);
+  --bg-2: color-mix(in srgb, var(--kk-white) 4%, var(--bg));
+  --surface: color-mix(in srgb, var(--kk-white) 8%, var(--bg));
+  --line: color-mix(in srgb, var(--kk-white) 20%, transparent);
+}
+
+/* Light: what Kompas light and Light share. Purple fills with white text. */
+:root[data-kk$="light"] {
+  color-scheme: light;
+  --bg: color-mix(in srgb, var(--kk-purple) 8%, var(--kk-white));
+  --bg-2: var(--kk-white);
+  --surface: var(--kk-white);
+  --ink: var(--kk-black);
+  --ink-2: color-mix(in srgb, var(--kk-black) 76%, var(--kk-white));
+  --line: color-mix(in srgb, var(--kk-purple) 30%, transparent);
+  --field: var(--kk-purple);
+  --on-field: var(--kk-white);
+  --field-line: color-mix(in srgb, var(--kk-purple) 72%, var(--kk-white));
+  --accent: var(--kk-purple);
+  --on-accent: var(--kk-white);
+  --accent-hover: color-mix(in srgb, var(--kk-purple) 88%, var(--kk-black));
+  --shine: 8%;
+  --mark: var(--kk-purple);
+  --live: var(--kk-purple);
+  --pick: color-mix(in srgb, var(--kk-purple) 13%, transparent);
+  --map: color-mix(in srgb, var(--kk-purple) 50%, var(--kk-white));
+  --focus: var(--kk-purple);
+}
+:root[data-kk="light"] {
+  --bg: var(--kk-white);
+  --bg-2: color-mix(in srgb, var(--kk-black) 4%, var(--kk-white));
+  --line: color-mix(in srgb, var(--kk-black) 20%, transparent);
+}
+
+:root {
+  --accent-2: var(--kk-orange);
+  --on-accent-2: var(--kk-black);
+  --accent-2-hover: color-mix(in srgb, var(--kk-orange) 86%, var(--kk-white));
+  --btn: linear-gradient(var(--accent), var(--accent));   /* older pages use this as a background */
+  --glow:
+    radial-gradient(38% 46% at 74% 48%, color-mix(in srgb, var(--kk-v) 34%, transparent), transparent 70%),
+    radial-gradient(26% 34% at 60% 86%, color-mix(in srgb, var(--kk-o) 20%, transparent), transparent 70%),
+    radial-gradient(30% 40% at 10% 8%, color-mix(in srgb, var(--kk-p) 14%, transparent), transparent 70%);
+}
+
+/* The picker that kk-theme.js puts in every [data-kk-picker] */
+.kk-pick { position: relative; }
+.kk-pick > button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 10px; background: none; color: var(--ink); cursor: pointer;
+}
+.kk-pick > button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.kk-pick > button svg { width: 22px; height: 22px; }
+.kk-menu {
+  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; z-index: 50;
+  width: max-content; min-width: 232px; padding: 6px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 14px 40px color-mix(in srgb, var(--kk-black) 28%, transparent);
+}
+.kk-menu[hidden] { display: none; }
+.kk-menu button {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 10px;
+  border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.kk-menu button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.kk-menu i { display: flex; flex: none; width: 34px; height: 24px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.kk-menu i b { flex: 1; }
+.kk-menu [aria-checked="true"]::after {
+  content: ""; width: 6px; height: 11px; margin-inline: auto 5px; border: solid var(--mark); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px);
+}

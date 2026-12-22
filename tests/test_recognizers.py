@@ -2,6 +2,7 @@
 WhisperRecognizer's client-side confidence filtering (no network calls)."""
 
 import pytest
+
 from recognizers import (
     ArgosTranslator,
     WhisperRecognizer,
@@ -248,13 +249,14 @@ class TestWhisperCustomResponsePath:
 
 
 class TestArgosTranslatorUnavailable:
-    def test_translate_without_argos_returns_placeholder(self, monkeypatch):
+    def test_translate_without_argos_says_so(self, monkeypatch):
         import recognizers
+        from problems import NotTranslated
 
         monkeypatch.setattr(recognizers, "ARGOS_AVAILABLE", False)
         at = ArgosTranslator(logger=None)
-        result = at.translate("hello", "en", "es")
-        assert "not available" in result.lower()
+        with pytest.raises(NotTranslated, match="isn't installed"):
+            at.translate("hello", "en", "es")
         assert at.get_available_languages() == []
 
 

@@ -1,117 +1,48 @@
-# Module split + test suite (Phase 7)
+# How the code is split
 
-## New layout
-
-`voice_translator.py` was ~4,500 lines after phases 1–6 (it started at
-~3,950 and grew with every fix). Rather than a mechanical "put everything
-in its own file" split — which for the most tightly-coupled parts (the
-~1,700-line `create_ui()`, the FastAPI routes, `VoiceTranslatorApp` itself)
-would mean threading 100+ Gradio component variables across module
-boundaries with no way for me to actually run the app here to verify it
-still boots — I split out the pieces that are genuinely self-contained,
-have clear inputs/outputs, and I could verify in isolation:
-
-```
-voice_translator.py    Entry point: VoiceTranslatorApp, create_ui(), FastAPI
-                        routes, uvicorn.run(). Imports everything below.
-session.py              Slug resolution: SessionSlugMiddleware, get_slug,
-                        sanitize_slug, RESERVED_PATH_SEGMENTS.
-settings_store.py       Per-slug settings persistence: load/persist,
-                        PERSISTABLE_KEYS, the vad_threshold migration.
-vad.py                  FastVAD — voice activity detection + preprocessing.
-subtitles.py            SubtitleManager — subtitle buffering/pacing.
-recognizers.py          ArgosTranslator, WhisperRecognizer,
-                        MoonshineRecognizer, dots_or_stars,
-                        is_whisper_hallucination.
-translators.py          (already separate) TranslationService — AI /
-                        LibreTranslate / Argos dispatch.
-logger.py               (already separate) Logger.
-```
-
-`VoiceTranslatorApp` and `create_ui()` stay in `voice_translator.py`. They're
-the orchestration layer — deeply intertwined with Gradio's request/event
-model, `sounddevice`, and `vosk`, none of which I can actually instantiate
-or run in this environment (no audio hardware, no Gradio server loop here).
-Splitting them further would mean shipping code I could only verify with
-`py_compile` and static analysis, not by actually exercising it — for the
-orchestration layer specifically, that's a real risk I'd rather not take.
-Everything above the line, I *did* verify by actually running it (see
-below) — that's the deciding factor in what got extracted.
-
-**If you build/run this and it comes back clean, `create_ui()` and
-`VoiceTranslatorApp` are reasonable next candidates** to split further
-(e.g. `ui.py`, `app_core.py`) once there's a running instance to check each
-step against — happy to help with that next.
-
-## ⚠️ If you deploy via Docker
-
-`Dockerfile` copies every top-level `.py` file (`COPY *.py ./`) rather than
-listing them, so a newly added module can't be forgotten (that exact mistake
-once broke startup with `No module named 'live_whisper'`). The Discord
-bridge (`discord_bridge/`) is installed in its own Node build stage. When
-updating a Docker install, copy the files over as-is and rebuild with
-`docker compose up -d --build`.
-
-### Modules added later
+README.md lists every file. This is how they fit together.
 
 ```text
-live_whisper.py      LiveWhisperWorker — ordered, non-backlogging Whisper
-                     requests + interim captions (RECOGNITION_QUALITY.md)
-audio_input.py       Server input devices at any sample rate → 16 kHz
-discord_source.py    Starts the Node Discord bridge and parses its frames
-discord_pipeline.py  Per-speaker VAD + recognition for the Discord source
-discord_bridge/      Node.js bot: follows a user, receives each speaker's
-                     audio (DISCORD.md)
+voice_translator.py
+  web.py                what a browser may ask
+    sessions.py         which session, and may this person have it
+      app_core.py       one session
+        registry.py     what sessions share
 ```
 
-## How each module was verified
+Each one only uses what is below it, so `registry.py` doesn't know about sessions being made, and
+`app_core.py` doesn't know about the web.
 
-`vad.py`, `subtitles.py`, `recognizers.py`, `session.py`, and
-`settings_store.py` have no dependency on Gradio, sounddevice, or vosk being
-actually running — they're plain Python (plus numpy/requests/starlette) — so
-I could `import` and exercise them directly in a real Python process here,
-not just read the code. Concretely:
+Inside a session:
 
-- Ran `python3 -m py_compile` on every module.
-- Ran `pyflakes` across the whole set — flags **undefined names**, not just
-  style, so this is real evidence nothing references a symbol that no
-  longer exists after the split (it found zero undefined-name issues).
-- Wrote and ran the pytest suite below against the actual extracted code —
-  87 tests, all passing.
-
-I did not, and could not, boot the full Gradio app end-to-end here (no
-display, no audio device, no installed `vosk`/`gradio`/`sounddevice` in this
-sandbox) — so please do a normal smoke test (`docker compose up` and open
-the UI) before relying on this in production, same as any change you'd
-review from a PR.
-
-## Running the tests
-
-```bash
-pip install -r requirements-dev.txt
-pytest
+```text
+sound ──> audio_queue ──> Vosk, Moonshine or Whisper ──> result_queue ──> captions
+                                                              └──> translating.py
 ```
 
-87 tests across 6 files, covering the concrete bugs fixed in earlier
-phases as regression tests — not just "does it run":
+Every arrow is a queue with its own thread. A slow translator can't hold back the text, and a slow
+speech engine can't hold back the sound.
 
-- `test_vad.py` (10) — silence produces no segments, short bursts are
-  dropped as noise, threshold/end-silence hot-reload.
-- `test_subtitles.py` (13) — the three subtitle-timing bugs fixed in
-  phase 5 (cross-language misalignment, hold-time-from-wrong-text,
-  interim corrupting buffered pacing), each as an explicit regression test.
-- `test_recognizers.py` (26) — hallucination filtering, and the
-  verbose_json confidence-filtering fix from phase 4 (segments with high
-  no_speech_prob / low avg_logprob / high compression_ratio are dropped
-  client-side).
-- `test_translators.py` (15) — the editable AI prompt/endpoint/request/
-  response-path feature from phase 6, including every fallback-to-default
-  path for malformed custom values.
-- `test_session.py` (11) — slug resolution priority (cookie > query param >
-  session_hash fallback), sanitization.
-- `test_settings_store.py` (12) — per-slug persistence, the legacy
-  settings.json seeding behavior, the vad_threshold migration, debouncing.
+On the page, `static/page/core.js` holds what the server said and the small helpers. The other files are
+the parts you see: `choices.js`, `panel.js`, `session.js`, `listening.js`, `said.js` and `wave.js`.
 
-None of these need vosk models, audio hardware, or a running Gradio server
-— they run in well under 5 seconds total, so there's no excuse not to run
-them before a deploy once you're making further changes.
+## Captions
+
+The server sends text and one piece of CSS (`captions.py`). `static/captions.js` draws them, on the page
+and in the popout, so the page shows exactly what the stream shows. The CSS is sent only when it changes.
+
+## Why there is no Gradio any more
+
+- Gradio showed over a hundred fields at once, and sent every value to every visitor, keys included.
+- It sent each update through one queue, so a slow line made the whole page stall.
+- A live wave, captions while you change their look, and a phone layout weren't possible.
+
+## Good to know
+
+- `Dockerfile` copies every top-level `.py` file and all of `static/`, so a new file can't be forgotten.
+- A value from outside only gets into a session through `settings_schema.clean()`. `captions.py` puts
+  values straight into CSS, so don't go around it.
+- The page never gets a saved key, only the fact that there is one.
+- Calls to an address a visitor typed go through `access.public_only_session()`.
+- Starting and stopping is serialized per session (`_control_lock`): Vosk objects crash the process
+  when one thread deletes them while another uses them.

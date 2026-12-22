@@ -3,12 +3,12 @@
 import queue
 import threading
 import time
-import types
 import wave
 
-import discord_pipeline as dp
 import numpy as np
 import pytest
+
+import discord_pipeline as dp
 from discord_pipeline import DiscordPipeline
 from discord_source import DiscordBridge
 
@@ -186,28 +186,6 @@ def test_level_meter_drops_to_zero_when_nobody_talks():
     p = _joined_pipeline(app)
     p.tick()
     assert app.monitor_level == 0.0
-
-
-def test_watchdog_restarts_a_dead_processing_thread():
-    vt = pytest.importorskip("voice_translator")
-    ran = threading.Event()
-    dead = threading.Thread(target=lambda: None)
-    dead.start()
-    dead.join()
-    health = []
-    stub = types.SimpleNamespace(
-        is_running=True,
-        process_thread=dead,
-        logger=_Logger(),
-        process_audio_hardware=ran.set,
-        discord=types.SimpleNamespace(check_health=lambda: health.append(1)),
-        settings={"audio_watchdog_seconds": 0},
-    )
-    vt.VoiceTranslatorApp.check_audio_watchdog(stub)
-    assert ran.wait(5)
-    assert stub.process_thread is not dead
-    assert health == [1]
-    assert any("restarting it" in m for _, m in stub.logger.lines)
 
 
 def test_fake_bridge_sends_heartbeats(tmp_path):

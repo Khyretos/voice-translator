@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-kk="kompas-dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Translator</title>
+<meta name="description" content="Speak, and read it live in another language. Captions for calls and streams.">
+<meta name="theme-color" content="#0c0917">
+<link rel="icon" href="/static/favicon-32.png">
+<link rel="preload" href="/static/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/kk-theme.css">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/kk-fx.css">
+<script src="/static/kk-theme.js"></script>
+<script defer src="/static/kk-fx.js"></script>
+<style id="captions-look"></style>
+<link rel="modulepreload" href="/static/audio.js">
+<link rel="modulepreload" href="/static/captions.js">
+<link rel="modulepreload" href="/static/page/core.js">
+<link rel="modulepreload" href="/static/page/languages.js">
+<link rel="modulepreload" href="/static/page/choices.js">
+<link rel="modulepreload" href="/static/page/settings.js">
+<link rel="modulepreload" href="/static/page/panel.js">
+<link rel="modulepreload" href="/static/page/listening.js">
+<link rel="modulepreload" href="/static/page/session.js">
+<link rel="modulepreload" href="/static/page/said.js">
+<link rel="modulepreload" href="/static/page/wave.js">
+<script type="module" src="/static/page/main.js"></script>
+</head>
+<body data-phase="loading">
+
+<svg width="0" height="0" aria-hidden="true" class="sprite">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></symbol>
+  <symbol id="i-talk" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" class="solid"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+
+<header class="top">
+  <a class="brand" href="https://kreative-kompas.com/" title="Kreative Kompas">
+    <img src="/static/logo.svg" alt="" width="34" height="34">
+  </a>
+  <h1>Voice Translator</h1>
+  <div class="controls">
+    <button type="button" class="kk-pill" id="session-btn"><svg class="ic"><use href="#i-lock"/></svg><span id="session-name"></span></button>
+    <button type="button" class="kk-pill" id="settings-btn" aria-expanded="false" aria-controls="panel"><svg class="ic"><use href="#i-gear"/></svg><span>Settings</span></button>
+    <div data-kk-picker></div>
+  </div>
+</header>
+
+<div class="page">
+  <main>
+    <section class="setup" aria-label="What to do">
+      <h2 id="source-l">Listen to</h2>
+      <div class="line" id="source" role="group" aria-labelledby="source-l"></div>
+      <div class="line">
+        <label class="pick kk-card" data-kk-tilt><svg class="ic"><use href="#i-chip"/></svg><span>Speech engine</span><select id="engine"></select><small id="engine-about"></small></label>
+        <label class="pick kk-card" data-kk-tilt><svg class="ic"><use href="#i-talk"/></svg><span>Spoken language</span><select id="spoken"></select><small id="spoken-about"></small></label>
+        <label class="pick kk-card" data-kk-tilt><svg class="ic"><use href="#i-globe"/></svg><span>Translate to</span><select id="target"></select><small id="target-about"></small></label>
+        <label class="pick kk-card" data-kk-tilt id="with-card" hidden><svg class="ic"><use href="#i-swap"/></svg><span>Translate with</span><select id="with"></select><small id="with-about"></small></label>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="Live captions">
+      <div class="screen" id="screen" data-kk-hero>
+        <div id="captions" class="vt-captions" aria-live="polite"></div>
+        <div class="hello" id="hello">
+          <p class="big">Speak. Read it live.</p>
+          <p id="hello-text">Press Start and say something.</p>
+        </div>
+        <span class="badge" id="sample-badge" hidden>Example</span>
+      </div>
+      <div class="deck">
+        <canvas id="wave" aria-hidden="true"></canvas>
+        <span class="ring" id="ring"><button type="button" class="btn go" id="go" disabled><svg class="ic"><use href="#i-mic"/></svg><span>Start</span></button></span>
+      </div>
+      <div class="status">
+        <span class="dot" aria-hidden="true"></span>
+        <strong id="status" role="status">Loading</strong>
+        <span id="clock"></span>
+        <span id="using"></span>
+        <span id="left" class="end"></span>
+      </div>
+    </section>
+
+    <div class="notice" id="notice" role="alert" hidden><p></p><button type="button" class="kk-pill small" id="notice-act" hidden></button><button type="button" class="kk-pill icon small" id="notice-x" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+
+    <div class="below">
+      <section class="kk-card said">
+        <header><h2>What was said</h2>
+          <div class="tools">
+            <button type="button" class="kk-pill small" id="said-copy" disabled><svg class="ic"><use href="#i-copy"/></svg>Copy</button>
+            <button type="button" class="kk-pill small" id="said-save" disabled><svg class="ic"><use href="#i-down"/></svg>Save</button>
+            <button type="button" class="kk-pill icon small" id="said-clear" disabled aria-label="Clear" title="Clear"><svg class="ic"><use href="#i-bin"/></svg></button>
+          </div>
+        </header>
+        <ol id="said" tabindex="0" aria-label="What was said"></ol>
+        <p class="empty" id="said-empty">Every sentence lands here, with its translation.</p>
+      </section>
+
+      <section class="kk-card obs">
+        <header><h2>Put it on your stream</h2></header>
+        <ol class="steps">
+          <li>Copy this address</li>
+          <li>In OBS, add a <b>Browser</b> source</li>
+          <li>Paste it</li>
+        </ol>
+        <div class="copyline"><input id="popout-url" readonly aria-label="Address for OBS"><button type="button" class="btn" id="popout-copy"><svg class="ic"><use href="#i-copy"/></svg>Copy</button></div>
+        <div class="row">
+          <a class="kk-pill small" id="popout-open" target="_blank" rel="noopener"><svg class="ic"><use href="#i-open"/></svg>Open</a>
+          <button type="button" class="kk-pill small" id="look-btn"><svg class="ic"><use href="#i-gear"/></svg>Change the look</button>
+        </div>
+        <details>
+          <summary>Pick your own address</summary>
+          <form id="popout-form" class="copyline"><input id="popout-id" maxlength="64" pattern="[A-Za-z0-9_\-]*" placeholder="my_stream" aria-label="Your own name" autocomplete="off"><button class="kk-pill">Save</button></form>
+          <button type="button" class="kk-pill small" id="popout-random">Random one</button>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel" aria-label="Settings" hidden>
+    <header><h2>Settings</h2><button type="button" class="kk-pill icon" id="panel-x" aria-label="Close settings"><svg class="ic"><use href="#i-x"/></svg></button></header>
+    <div class="tabs points" role="tablist" id="tabs"></div>
+    <div class="fields" id="fields" role="tabpanel" tabindex="-1"></div>
+  </aside>
+</div>
+
+<div id="toast" role="status"></div>
+<noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

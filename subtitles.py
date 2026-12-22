@@ -1,7 +1,6 @@
 """
-Buffers and paces subtitle display. Extracted from voice_translator.py
-during the module-split refactor — see REFACTOR.md. Self-contained;
-only depends on the standard library.
+What is on screen and for how long: one text for everybody (SubtitleManager), or
+a line for each person in a call (SpeakerBoard).
 """
 
 import re
@@ -253,6 +252,11 @@ class SubtitleManager:
 
             return "", ""
 
+    def clear_translation(self):
+        with self._lock:
+            self._cur_trans = ""
+            self._last_final_trans = ""
+
     def clear(self):
         with self._lock:
             self._clear_state()
@@ -304,6 +308,10 @@ class SpeakerBoard:
             if name:
                 s["name"] = name
             s["avatar"] = avatar or s["avatar"]
+
+    def name_of(self, uid: str) -> str:
+        with self._lock:
+            return (self._speakers.get(uid) or {}).get("name", "")
 
     def _touch(self, s: dict, now: float):
         if now - s["updated"] > self.fade_timeout:

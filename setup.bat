@@ -76,7 +76,7 @@ if errorlevel 1 (
     if errorlevel 1 set "PIP_FAILED=1"
     pip install translators
     if errorlevel 1 set "PIP_FAILED=1"
-    pip install "gradio>=4.44.0"
+    pip install fastapi uvicorn websockets
     if errorlevel 1 set "PIP_FAILED=1"
     pip install argostranslate
     if errorlevel 1 set "PIP_FAILED=1"
@@ -144,7 +144,7 @@ echo ========================================
 echo.
 echo To start the application:
 echo    venv\Scripts\activate.bat
-echo    python voice_translator.py
+echo    python voice_translator.py --home
 echo.
 echo Or simply run: start.bat
 echo.

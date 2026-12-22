@@ -16,6 +16,23 @@ TARGET_RATE = 16000
 BLOCK_MS = 30
 
 
+def microphones() -> list[tuple[str, int]]:
+    """(name, number) of every input of this computer."""
+    try:
+        return [(d["name"], i) for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0]
+    except Exception:
+        return []
+
+
+def level_of(pcm) -> float:
+    """How loud 16-bit sound is, 0 to 1: its loudest 10 ms, like the speech detector measures."""
+    samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+    whole = samples.size // 160 * 160
+    if not whole:
+        return float(np.sqrt(np.mean(samples**2))) if samples.size else 0.0
+    return float(np.sqrt(np.max(np.mean(samples[:whole].reshape(-1, 160) ** 2, axis=1))))
+
+
 class StreamResampler:
     """
     Streaming linear-interpolation resampler (float32 mono) that carries its

@@ -35,6 +35,7 @@ RUN apt-get remove -y build-essential python3-dev && apt-get autoremove -y
 # are needed at startup — copy every top-level .py instead of listing them,
 # so a newly added module (e.g. live_whisper.py) can't be forgotten here.
 COPY *.py ./
+COPY static/ ./static/
 
 # Discord bridge: Node runtime + the bridge script and its packages
 COPY --from=discord-bridge /usr/local/bin/node /usr/local/bin/node
@@ -45,9 +46,6 @@ COPY discord_bridge/*.js discord_bridge/package.json ./discord_bridge/
 RUN mkdir -p /voice_translator/vosk_models /voice_translator/argos_models /voice_translator/logs /voice_translator/fonts /app/settings
 
 EXPOSE 7860
-
-ENV GRADIO_SERVER_NAME="0.0.0.0"
-ENV GRADIO_SERVER_PORT="7860"
 
 # First start: a default Vosk model (docker-entrypoint.sh); empty VOSK_DEFAULT_MODEL skips it.
 ENV VOSK_DEFAULT_MODEL="vosk-model-small-en-us-0.15"

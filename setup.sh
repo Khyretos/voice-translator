@@ -61,12 +61,7 @@ if ! pip install -r requirements.txt; then
 	pip install requests --break-system-packages 2>/dev/null || pip install requests || echo "⚠️  requests installation had issues"
 	pip install translators --break-system-packages 2>/dev/null || pip install translators || echo "⚠️  translators installation had issues"
 
-	# Try gradio without optional dependencies if it fails
-	if ! pip install "gradio>=4.44.0" --break-system-packages 2>/dev/null; then
-		echo "Installing gradio without optional dependencies..."
-		pip install gradio --no-deps --break-system-packages 2>/dev/null || pip install gradio --no-deps
-		pip install aiofiles altair fastapi ffmpy gradio-client httpx huggingface-hub jinja2 markupsafe matplotlib numpy orjson packaging pandas pillow pydantic pydub python-multipart pyyaml ruff semantic-version tomlkit typer typing-extensions uvicorn websockets --break-system-packages 2>/dev/null || true
-	fi
+	pip install fastapi uvicorn websockets --break-system-packages 2>/dev/null || pip install fastapi uvicorn websockets || echo "⚠️  web server installation had issues"
 fi
 
 echo "✅ Dependencies installed"
@@ -74,29 +69,29 @@ echo ""
 
 # Create directories
 echo "📁 Creating directories..."
-mkdir -p models logs
+mkdir -p vosk_models logs
 echo "✅ Directories created"
 echo ""
 
 # Check for models
 echo "🔍 Checking for Vosk models..."
-if [ -z "$(ls -A models 2>/dev/null)" ]; then
-	echo "⚠️  No models found in models/ directory"
+if [ -z "$(ls -A vosk_models 2>/dev/null)" ]; then
+	echo "⚠️  No models found in vosk_models/"
 	echo ""
 	echo "Would you like to download a small English model? (40 MB)"
 	read -p "Download model? (y/n) " -n 1 -r
 	echo ""
 	if [[ $REPLY =~ ^[Yy]$ ]]; then
-		python download_models.py en-us-small
+		python download_vosk_models.py --lang en-us --small
 	else
 		echo "ℹ️  You can download models manually:"
-		echo "   python download_models.py en-us-small"
+		echo "   python download_vosk_models.py --lang en-us --small"
 		echo ""
 		echo "   Or visit: https://alphacephei.com/vosk/models"
 	fi
 else
 	echo "✅ Models found:"
-	ls -1 models/
+	ls -1 vosk_models/
 fi
 echo ""
 
@@ -104,9 +99,9 @@ echo "✨ Setup complete!"
 echo ""
 echo "🚀 To start the application:"
 echo "   source venv/bin/activate"
-echo "   python voice_translator.py"
+echo "   python voice_translator.py --home"
 echo ""
 echo "🐳 Or using Docker:"
-echo "   docker-compose up -d"
+echo "   docker compose up -d"
 echo ""
 echo "📚 For more information, see README.md"

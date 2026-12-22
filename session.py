@@ -1,44 +1,13 @@
 """
-Persistent session-slug resolution.
+Session names ("slugs").
 
-A "slug" is the persistent, human-meaningful session identity — e.g. the
-`khyretos` in `https://host/khyretos` (via reverse-proxy rewrite, see
-SESSIONS.md) or `https://host/?session=khyretos`. Each slug maps to exactly
-one VoiceTranslatorApp and one settings file, so re-opening the same URL —
-in a new tab, after a reload, after a network blip — always re-attaches to
-the same session instead of creating a new one.
-
-See SESSIONS.md for the full design writeup.
-
-## Why this isn't cookie-based anymore
-
-The first version of this module used a cookie to remember the slug across
-requests. That's broken for the actual use case: cookies are shared across
-*every tab* of the same browser, not scoped to one tab. Opening "khyretos"
-in one tab and "discord" in another meant whichever tab loaded most
-recently overwrote the *one* shared cookie for the whole browser — so both
-tabs' subsequent clicks (which don't carry the original page's query
-string; that's a real Gradio limitation, not something we can fix here)
-silently resolved to whichever slug's cookie happened to be current. That's
-the "Already running" / wrong-session-name-in-title bug.
-
-The fix: Gradio already hands every event handler a `request.session_hash`
-that's stable for the lifetime of one tab's connection — that's how Gradio
-itself routes queue events back to the right client, so it was never the
-unreliable part. What *is* reliable per-tab is `sessionStorage` in the
-browser (unlike cookies/localStorage, it's genuinely per-tab). So: resolve
-the slug once, client-side, from `window.location` / `sessionStorage` at
-page load (see the JS in voice_translator.py's handle_ui_load wiring),
-register it against that tab's `session_hash` here, and every later
-`get_slug(request)` call for the rest of that tab's life is just a dict
-lookup — accurate, and it doesn't touch any of the other ~25 event handlers
-that call get_slug(request) at all.
+A session is a name, like `khyretos` in https://host/?session=khyretos or
+https://host/khyretos. One name is one VoiceTranslatorApp and one settings
+file, so opening the same address again, in a new tab or after a reload, gets
+the same session. The page sends the name with every request. See SESSIONS.md.
 """
 
 import re
-import threading
-from collections import OrderedDict
-from urllib.parse import parse_qs, urlsplit
 
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -47,49 +16,19 @@ from starlette.middleware.base import BaseHTTPMiddleware
 # reliably means "my one main session".
 DEFAULT_SLUG = "main"
 
-# Top-level paths Gradio/FastAPI itself serves. A bare path segment matching
-# one of these is never treated as a session slug, so we never shadow the
-# app's own routes when resolving "/<slug>"-style URLs.
-#
-# "gradio_api" is the important one: modern Gradio (5.x/6.x) namespaces
-# essentially all of its internal traffic — queue, config, file serving,
-# MCP, etc. — under a single /gradio_api/... prefix (see gradio.route_utils.
-# API_PREFIX). Older Gradio used bare top-level paths instead (/queue,
-# /config, /file=...), which is what the rest of this list still covers, for
-# compatibility across versions.
+# First parts of a path that are the app's own, or something browsers ask for.
+# Anything else, as in /khyretos, is a session name.
 RESERVED_PATH_SEGMENTS = {
     "",
-    "gradio_api",
-    "config",
-    "info",
-    "login",
-    "logout",
-    "reset",
-    "queue",
+    "api",
     "static",
-    "assets",
-    "file",
-    "upload",
-    "stream",
-    "proxy",
-    "component_server",
-    "custom_component",
-    "theme.css",
-    "manifest.json",
-    "robots.txt",
-    "startup-events",
-    "heartbeat",
     "ws",
     "popout",
     "popout_data",
-    "mic_level",
-    "display_data",
-    "logs_data",
-    "deactivate",
     "fonts",
-    "active_sessions",
-    "session_stop",
     "favicon.ico",
+    "robots.txt",
+    "manifest.json",
 }
 
 
@@ -98,20 +37,10 @@ def sanitize_slug(raw: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "", raw or "")[:64]
 
 
-# Backward-compat alias (this used to be a private module-level helper before
-# the module split — kept so any external reference doesn't break).
-_sanitize_slug = sanitize_slug
-
-
 class SessionSlugMiddleware(BaseHTTPMiddleware):
     """
-    Convenience only, no longer part of slug *resolution*: if the app is
-    reached directly (no reverse proxy) via a pretty path like `/khyretos`,
-    redirect to `/?session=khyretos` so the browser's URL bar ends up
-    somewhere `window.location.search` can read directly. Behind nginx with
-    the rewrite from SESSIONS.md, requests never reach the app as a bare
-    path at all, so this rarely fires there — it's a fallback for
-    direct/no-proxy access.
+    Opened as /<name>: go to /?session=<name>, where the page looks for it.
+    Behind nginx with the rewrite from SESSIONS.md this doesn't come up.
     """
 
     async def dispatch(self, request, call_next):
@@ -124,94 +53,3 @@ class SessionSlugMiddleware(BaseHTTPMiddleware):
 
                     return RedirectResponse(url=f"/?session={clean}", status_code=307)
         return await call_next(request)
-
-
-# ── session_hash -> slug registry ─────────────────────────────────────────────
-# Populated once per tab, at handle_ui_load time, from a slug resolved
-# client-side (see voice_translator.py). Gradio's session_hash is stable for
-# the lifetime of that tab's connection, so every subsequent event handler
-# in that tab gets the right slug via a plain dict lookup, without needing
-# to touch every individual handler.
-#
-# Entries are NOT removed when Gradio fires its `unload` event. Gradio fires
-# `unload` whenever the tab's heartbeat connection drops — which includes a
-# brief Wi-Fi blip, a laptop waking from sleep or a reverse proxy recycling
-# the connection, not just a real tab close. The browser then reconnects
-# with the *same* session_hash, so forgetting the mapping there left the tab
-# pointing at a ghost session named after its raw hash: Start/Stop and every
-# settings change silently went to the wrong session. The registry is
-# bounded by size instead (least-recently-used entries are evicted).
-_HASH_TO_SLUG: "OrderedDict[str, str]" = OrderedDict()
-_HASH_TO_SLUG_LOCK = threading.Lock()
-_HASH_TO_SLUG_MAX = 5000
-
-
-def register_slug(session_hash: str, slug: str) -> None:
-    """Called once from handle_ui_load to bind this tab's session_hash to its slug."""
-    slug = sanitize_slug(slug) or DEFAULT_SLUG
-    with _HASH_TO_SLUG_LOCK:
-        _HASH_TO_SLUG[session_hash] = slug
-        _HASH_TO_SLUG.move_to_end(session_hash)
-        while len(_HASH_TO_SLUG) > _HASH_TO_SLUG_MAX:
-            _HASH_TO_SLUG.popitem(last=False)
-
-
-def forget_session_hash(session_hash: str) -> None:
-    """Explicitly drop one tab's mapping. No longer called on Gradio `unload` (see above)."""
-    with _HASH_TO_SLUG_LOCK:
-        _HASH_TO_SLUG.pop(session_hash, None)
-
-
-def slug_from_url(url: str | None) -> str | None:
-    """
-    Pull a session slug out of a page URL: `?session=<name>` first, then a
-    pretty `/<name>` path (the nginx rewrite from SESSIONS.md). None when the
-    URL names no session.
-    """
-    if not url:
-        return None
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return None
-    named = parse_qs(parts.query).get("session")
-    if named:
-        return sanitize_slug(named[0]) or None
-    seg = parts.path.strip("/").split("/")[0]
-    if seg and seg not in RESERVED_PATH_SEGMENTS:
-        return sanitize_slug(seg) or None
-    return None
-
-
-def get_slug(request) -> str:
-    """
-    Resolve the persistent session slug from within a Gradio event handler.
-
-    Normally a lookup against the registry above, keyed by Gradio's own
-    request.session_hash — which is reliably stable for every call from the
-    same tab, unlike a cookie (shared across all tabs).
-
-    If this tab's hash isn't registered (the server restarted while the tab
-    stayed open, or the entry was evicted), the slug is recovered from the
-    page URL the browser sends as the Referer header — the page JS always
-    keeps `?session=<name>` in the address bar for this reason — and falls
-    back to DEFAULT_SLUG. It never falls back to the raw session_hash: that
-    used to silently create an unnamed ghost session.
-    """
-    session_hash = getattr(request, "session_hash", None)
-    if session_hash is not None:
-        with _HASH_TO_SLUG_LOCK:
-            slug = _HASH_TO_SLUG.get(session_hash)
-        if slug:
-            return slug
-    headers = getattr(request, "headers", None)
-    referer = None
-    if headers is not None:
-        try:
-            referer = headers.get("referer")
-        except Exception:
-            referer = None
-    slug = slug_from_url(referer) or DEFAULT_SLUG
-    if session_hash is not None:
-        register_slug(session_hash, slug)
-    return slug

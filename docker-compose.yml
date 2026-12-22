@@ -18,12 +18,32 @@ services:
       - ./logs:/app/logs
       - ./settings:/app/settings # per-session settings (settings.json)
     environment:
-      GRADIO_SERVER_NAME: 0.0.0.0
-      GRADIO_SERVER_PORT: "7860"
       # Vosk model the first start downloads when vosk_models/ is empty; empty: none.
       VOSK_DEFAULT_MODEL: ${VOSK_DEFAULT_MODEL-vosk-model-small-en-us-0.15}
       # Free the memory of *stopped* sessions after this many idle seconds; 0 = never (default).
       # A listening session is never closed.
       IDLE_SESSION_TIMEOUT_SECONDS: ${IDLE_SESSION_TIMEOUT_SECONDS:-0}
-      # Bot token for the "Discord Voice Channel" source, for sessions that leave their own empty (DISCORD.md).
+      # Bot token for the "Discord call" source, for your own sessions that leave their own empty (DISCORD.md).
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      # Speech and translation servers for "This site's" (README.md, "Servers in .env").
+      VT_WHISPER_HOST: ${VT_WHISPER_HOST:-}
+      VT_WHISPER_KEY: ${VT_WHISPER_KEY:-}
+      VT_WHISPER_MODEL: ${VT_WHISPER_MODEL:-}
+      VT_AI_HOST: ${VT_AI_HOST:-}
+      VT_AI_KEY: ${VT_AI_KEY:-}
+      VT_AI_MODEL: ${VT_AI_MODEL:-}
+      VT_AI_BODY: ${VT_AI_BODY:-}
+      VT_LIBRETRANSLATE_HOST: ${VT_LIBRETRANSLATE_HOST:-}
+      VT_LIBRETRANSLATE_KEY: ${VT_LIBRETRANSLATE_KEY:-}
+      # Visitors get private sessions, within limits. Only for you or your home: VT_HOME=true (README.md).
+      VT_HOME: ${VT_HOME:-false}
+      VT_OWNER_KEY: ${VT_OWNER_KEY:-}
+      VT_OWN_HOSTS: ${VT_OWN_HOSTS:-}
+      VT_MAX_LISTENERS: ${VT_MAX_LISTENERS:-4}
+      VT_MAX_LISTENERS_PER_IP: ${VT_MAX_LISTENERS_PER_IP:-2}
+      VT_MAX_MINUTES: ${VT_MAX_MINUTES:-60}
+      VT_SERVER_SLOTS: ${VT_SERVER_SLOTS:-2}
+      VT_MAX_MODEL_MB: ${VT_MAX_MODEL_MB:-500}
+      VT_MAX_SESSIONS: ${VT_MAX_SESSIONS:-200}
+      VT_VISITOR_IDLE_MINUTES: ${VT_VISITOR_IDLE_MINUTES:-30}
+      VT_VISITOR_KEEP_DAYS: ${VT_VISITOR_KEEP_DAYS:-30}

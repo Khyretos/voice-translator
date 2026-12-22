@@ -13,10 +13,11 @@ tick(). Each speaker's Whisper worker runs its requests on its own thread,
 so one slow request never holds up another speaker.
 """
 
+import os
 import threading
 import time
 
-import numpy as np
+from audio_input import level_of
 from discord_source import DiscordBridge, bridge_available, parse_id_list
 from live_whisper import LiveWhisperWorker
 
@@ -80,10 +81,10 @@ class DiscordPipeline:
         problem = bridge_available()
         if problem:
             return False, f"❌ Discord: {problem}"
-        token = (s.get("discord_bot_token") or "").strip() or _env_token()
+        token = (s.get("discord_bot_token") or "").strip() or _env_token(self.app)
         follow = (s.get("discord_user_id") or "").strip()
         if not token and not fake_wav:
-            return False, "❌ Discord: set the bot token first (Audio → Discord)"
+            return False, "❌ Discord: fill in the bot token first (Settings → Sound)"
         if not follow.isdigit() and not fake_wav:
             return False, "❌ Discord: enter your Discord user ID (numbers only)"
         self._fake_wav = fake_wav
@@ -132,7 +133,7 @@ class DiscordPipeline:
             log(f"Discord: {why} — restarting the Discord connection", level="warning")
             old = self.bridge
             s = self.app.settings
-            token = (s.get("discord_bot_token") or "").strip() or _env_token()
+            token = (s.get("discord_bot_token") or "").strip() or _env_token(self.app)
             follow = (s.get("discord_user_id") or "").strip()
             self._spawn(token, follow)  # new generation: the old one's exit is ignored
             if old is not None:
@@ -271,21 +272,13 @@ class DiscordPipeline:
             return sp
         app = self.app
         sp = _Speaker(uid)
-        if app.settings.get("recognition_engine") == "vosk":
+        if app.engine == "vosk":
             from vosk import KaldiRecognizer
 
             sp.recognizer = KaldiRecognizer(app.model, 16000)
         else:
             sp.vad = app.make_vad()
-            rec = app.make_whisper_recognizer()
-            sp.worker = LiveWhisperWorker(
-                transcribe_fn=lambda audio, interim: app._whisper_transcribe(
-                    rec, audio, interim
-                ),
-                on_final=lambda text, audio, u=uid: app._whisper_final(text, audio, u),
-                on_interim=lambda text, u=uid: app._whisper_interim(text, u),
-                logger=app.logger,
-            )
+            sp.worker = app.make_whisper_worker(speaker=uid)
         with self._lock:
             self.speakers[uid] = sp
         return sp
@@ -294,15 +287,13 @@ class DiscordPipeline:
         sp = self._speaker(uid)
         sp.last_audio = time.monotonic()
         sp.flushed = False
-        samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
-        if samples.size:
-            self.app.monitor_level = float(np.sqrt(np.mean(samples**2)))
+        self.app.monitor_level = level_of(pcm)
         self._feed(sp, pcm)
 
     def _feed(self, sp: _Speaker, pcm: bytes):
         app = self.app
         if sp.recognizer is not None:
-            app.vosk_feed(sp.recognizer, pcm, speaker=sp.uid)
+            app.vosk_feed(sp.recognizer, pcm, sp.uid)
             return
         for seg in sp.vad.process_chunk(pcm):
             sp.worker.submit_final(seg)
@@ -320,13 +311,12 @@ class DiscordPipeline:
         self._last_tick = now
         with self._lock:
             speakers = list(self.speakers.values())
-        silence_ms = int(self.app.settings.get("vad_end_silence_ms", 300)) + 100
-        silence = b"\x00\x00" * (16 * silence_ms)
         quiet = True
         for sp in speakers:
             if not sp.flushed and now - sp.last_audio > _SPEAKER_IDLE_S:
                 sp.flushed = True
-                self._feed(sp, silence)
+                silence_ms = int(self.app.settings.get("vad_end_silence_ms", 300)) + 100
+                self._feed(sp, b"\x00\x00" * (16 * silence_ms))
             if now - sp.last_audio <= _SPEAKER_IDLE_S:
                 quiet = False
         if quiet:
@@ -339,7 +329,10 @@ class DiscordPipeline:
         return max(1, len(self.speakers))
 
 
-def _env_token() -> str:
-    import os
+def _env_token(app) -> str:
+    """This site's own bot. Never for a visitor: it would let them listen in on
+    any voice channel the bot can see."""
+    if getattr(app, "visitor", False):
+        return ""
 
     return (os.environ.get("DISCORD_BOT_TOKEN") or "").strip()

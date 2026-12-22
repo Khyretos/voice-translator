@@ -2,7 +2,7 @@
 # up -d` reads it on its own. Keep only what you use.
 services:
   voice-translator:
-    # A sound card on this computer, for the "Microphone" audio source (Linux hosts).
+    # A sound card on this computer, for the "Server sound card" source (Linux hosts).
     devices:
       - /dev/snd:/dev/snd
     # Our server: a fixed name for Nginx Proxy Manager, no published port, the proxy's network.

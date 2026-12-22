@@ -1,0 +1,157 @@
+/* Kreative Kompas effects (kk-fx), by our designer. Shared by the main site and the tool pages.
+   Load it after kk-theme.css and the page's own styles; kk-fx.js adds what needs a script.
+   What only the main site has (compass, map, lists) is in kk-fx-site.css.
+
+   Use it on any page:
+   .btn or .kk-btn      raised button (give it background and text colour: --accent, --on-accent)
+   .kk-pill             small glass button; aria-pressed or aria-selected="true" is the chosen one
+   .card or .kk-card    rises and catches light; add data-kk-tilt to let it tilt as well
+   .top                 glass header
+   data-kk-hero         soft moving light behind the top of the page
+   data-kk-glow         any other element: --mx and --my follow the mouse, for your own styles
+   .kk-orange           buttons inside are orange, for on a purple band
+   Pages with other class names can use the variables below on their own elements. */
+
+/* The mouse position stays on the element itself, so a big card is not restyled on every move. */
+@property --mx{syntax:"*";inherits:false}
+@property --my{syntax:"*";inherits:false}
+@property --rx{syntax:"*";inherits:false}
+@property --ry{syntax:"*";inherits:false}
+
+:root,.kk-orange{
+  --kk-btn-shadow:inset 0 1px 0 rgba(255,255,255,.38), inset 0 -2px 0 rgba(0,0,0,.18), 0 2px 0 color-mix(in srgb,var(--accent) 55%,#000), 0 8px 16px -8px color-mix(in srgb,var(--accent) 65%,transparent);
+  --kk-btn-shadow-hover:inset 0 1px 0 rgba(255,255,255,.6), inset 0 -3px 0 rgba(0,0,0,.2), 0 6px 0 color-mix(in srgb,var(--accent) 50%,#000), 0 22px 30px -12px color-mix(in srgb,var(--accent) 75%,transparent), 0 0 0 1px rgba(255,255,255,.14);
+  --kk-btn-shadow-press:inset 0 3px 6px rgba(0,0,0,.35),0 0 0 color-mix(in srgb,var(--accent) 50%,#000);
+  --kk-pill-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 8px 18px -10px rgba(0,0,0,.7);
+  --kk-pill-shadow-hover:inset 0 1px 0 rgba(255,255,255,.32),0 3px 0 rgba(0,0,0,.35),0 18px 30px -12px color-mix(in srgb,var(--kk-v) 70%,transparent);
+  --kk-pill-shadow-on:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 color-mix(in srgb,var(--accent) 50%,#000),0 14px 30px -10px color-mix(in srgb,var(--accent) 80%,transparent);
+  --kk-card-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 30px -22px rgba(0,0,0,.8);
+  --kk-card-shadow-hover:inset 0 1px 0 rgba(255,255,255,.16), 0 2px 0 rgba(0,0,0,.4), 0 36px 60px -26px rgba(0,0,0,.85), 0 22px 60px -22px color-mix(in srgb,var(--kk-v) 60%,transparent);
+}
+:root{
+  --kk-ease:cubic-bezier(.2,.8,.2,1);
+  --kk-spring:cubic-bezier(.34,1.56,.64,1);
+  --kk-grad:linear-gradient(90deg,var(--kk-v),var(--kk-p),var(--kk-o));
+  --kk-glass:blur(12px) saturate(1.5);
+  --kk-glass-top:blur(16px) saturate(1.6);
+  --kk-top-line:linear-gradient(90deg,transparent,var(--kk-v) 25%,var(--kk-p) 50%,var(--kk-o) 75%,transparent);
+}
+.kk-orange{--accent:var(--accent-2);--on-accent:var(--on-accent-2);--accent-hover:var(--accent-2-hover);--shine:60%}
+
+/* ---------- glass header ---------- */
+.top{
+  background:color-mix(in srgb,var(--bg) 66%,transparent);
+  -webkit-backdrop-filter:var(--kk-glass-top);
+  backdrop-filter:var(--kk-glass-top);
+  border-bottom-color:color-mix(in srgb,var(--line) 55%,transparent);
+}
+.top::after{
+  content:"";position:absolute;inset:auto 0 -1px;height:1px;pointer-events:none;
+  background:var(--kk-top-line);
+  opacity:.6;
+}
+.top nav a{transition:background-color .2s,box-shadow .25s,translate .3s var(--kk-spring)}
+.top nav a:hover{
+  translate:0 -2px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--kk-v) 26%,transparent),color-mix(in srgb,var(--kk-o) 16%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px color-mix(in srgb,var(--kk-v) 40%,transparent),0 10px 20px -10px color-mix(in srgb,var(--kk-v) 70%,transparent);
+}
+.top .brand img{transition:rotate .6s var(--kk-spring),scale .4s var(--kk-spring)}
+.top .brand:hover img{rotate:-14deg;scale:1.08}
+
+/* ---------- background with depth ---------- */
+.hero,[data-kk-hero]{position:relative;isolation:isolate}
+.kk-aurora{
+  position:absolute;inset:-18% -10%;z-index:-1;pointer-events:none;
+  background:var(--glow);
+  filter:blur(24px);
+  translate:var(--ax,0px) var(--ay,0px);
+  animation:kk-drift 16s ease-in-out infinite alternate;
+}
+@keyframes kk-drift{from{scale:1;rotate:0deg}to{scale:1.08;rotate:3deg}}
+
+/* ---------- raised buttons ---------- */
+:is(.btn,.kk-btn){
+  position:relative;overflow:hidden;isolation:isolate;
+  box-shadow:var(--kk-btn-shadow);
+  transition:translate .32s var(--kk-spring),box-shadow .32s var(--kk-ease),background-color .15s;
+}
+:is(.btn,.kk-btn)::before{
+  --mx:inherit;--my:inherit;content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(130px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,#fff var(--shine),transparent),transparent 62%),
+    linear-gradient(120deg,transparent 35%,color-mix(in srgb,var(--kk-p) 50%,transparent) 75%,color-mix(in srgb,var(--kk-v) 55%,transparent));
+  opacity:0;transition:opacity .3s;
+}
+:is(.btn,.kk-btn):hover{
+  translate:0 -4px;
+  box-shadow:var(--kk-btn-shadow-hover);
+}
+:is(.btn,.kk-btn):hover::before{opacity:1}
+:is(.btn,.kk-btn):active{
+  translate:0 2px;transition-duration:.08s;
+  box-shadow:var(--kk-btn-shadow-press);
+}
+
+/* ---------- pills of coloured glass ---------- */
+:is(.points button,.chips button,.kk-pill){
+  -webkit-backdrop-filter:var(--kk-glass);
+  backdrop-filter:var(--kk-glass);
+  box-shadow:var(--kk-pill-shadow);
+  transition:background-color .2s,border-color .2s,box-shadow .3s var(--kk-ease),scale .32s var(--kk-spring),translate .32s var(--kk-spring);
+}
+:is(.points button,.chips button,.kk-pill):not([aria-selected="true"],[aria-pressed="true"]){
+  background:color-mix(in srgb,var(--surface) 58%,transparent);
+}
+:is(.points button,.chips button,.kk-pill):not([aria-selected="true"],[aria-pressed="true"]):hover{
+  border-color:color-mix(in srgb,var(--kk-v) 70%,#fff);
+  background:
+    radial-gradient(150px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--kk-v) 50%,transparent),transparent 70%),
+    linear-gradient(135deg,color-mix(in srgb,var(--kk-v) 24%,transparent),color-mix(in srgb,var(--kk-o) 18%,transparent)),
+    color-mix(in srgb,var(--surface) 52%,transparent);
+}
+:is(.points button,.chips button,.kk-pill):hover{
+  scale:1.07;
+  box-shadow:var(--kk-pill-shadow-hover);
+}
+:is(.points button,.chips button,.kk-pill)[aria-selected="true"]{
+  box-shadow:var(--kk-pill-shadow-on);
+}
+:is(.points button,.chips button,.kk-pill):active{scale:.97;transition-duration:.08s}
+
+
+/* ---------- cards: they rise, tilt and catch coloured light ---------- */
+:is(.card,.kk-card){
+  position:relative;
+  transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--lift,0px));
+  transition:transform .45s var(--kk-ease),box-shadow .45s var(--kk-ease),border-color .3s,background-color .3s;
+  box-shadow:var(--kk-card-shadow);
+}
+:is(.card,.kk-card)::after{
+  --mx:inherit;--my:inherit;content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(440px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--kk-v) 30%,transparent),transparent 58%),
+    radial-gradient(300px circle at calc(100% - var(--mx,50%)) calc(100% - var(--my,0%)),color-mix(in srgb,var(--kk-o) 18%,transparent),transparent 62%),
+    linear-gradient(180deg,rgba(255,255,255,.07),transparent 30%);
+  opacity:0;transition:opacity .35s;
+}
+:is(.card,.kk-card):hover{
+  --lift:-10px;
+  border-color:color-mix(in srgb,var(--kk-v) 60%,var(--line));
+  background-color:color-mix(in srgb,var(--surface) 82%,var(--kk-v));
+  box-shadow:var(--kk-card-shadow-hover);
+}
+:is(.card,.kk-card):hover{--ink-2:var(--ink)}   /* second text goes full strength on the lit card */
+:is(.card,.kk-card):hover::after{opacity:1}
+
+/* ---------- blocks arrive while scrolling ---------- */
+html.kk-fx .kk-rv{opacity:0;translate:0 28px;filter:blur(6px)}
+html.kk-fx .kk-rv.kk-in{
+  opacity:1;translate:0 0;filter:none;
+  transition:opacity .7s var(--kk-ease) var(--d,0s),translate .8s var(--kk-ease) var(--d,0s),filter .7s var(--kk-ease) var(--d,0s);
+}
+
+/* ---------- no movement when the visitor asks for that (kk-fx.js sets html.kk-still) ---------- */
+html.kk-still .kk-aurora{animation:none}
+html.kk-still :is(.card,.kk-card){transform:none}
+html.kk-still :is(.btn,.kk-btn,.card,.kk-card,.points button,.chips button,.kk-pill,.top nav a){transition-duration:.01s}

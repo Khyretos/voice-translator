@@ -4,9 +4,8 @@
 # ============================================
 # EXAMPLE 1: Offline Translation with Argos
 # ============================================
-# Translation Mode: argos
-# Source Language Code: en
-# Target Language Code: es
+# Settings > Translation > Translate with: Argos
+# Language codes: en, es
 #
 # Make sure the corresponding Argos models are installed:
 #   python download_argos_model.py en es
@@ -14,20 +13,20 @@
 # ============================================
 # EXAMPLE 2: Whisper Translate (Direct Audio Translation)
 # ============================================
-# Translation Mode: whisper_translate
-# Whisper API Host: http://localhost:9000
-# Whisper API Key: (optional)
-# Whisper Model: whisper-large-v3
+# Settings > Translation > Translate with: Whisper
+# Server address: http://localhost:9000
+# Key: (optional)
+# Model: whisper-large-v3
 #
 # This sends the audio directly to Whisper and returns the translated English text.
 
 # ============================================
 # EXAMPLE 3: AI Translation with Ollama
 # ============================================
-# Translation Mode: ai
-# AI API Host: http://localhost:11434/v1
-# AI API Key: (leave empty for Ollama)
-# AI Model: llama3.2
+# Settings > Translation > Translate with: AI model
+# Server address: http://localhost:11434
+# Key: (leave empty for Ollama)
+# Model: llama3.2
 #
 # Make sure Ollama is running:
 #   ollama serve
@@ -35,54 +34,37 @@
 # ============================================
 # EXAMPLE 4: AI Translation with OpenAI
 # ============================================
-# Translation Mode: ai
-# AI API Host: https://api.openai.com/v1
-# AI API Key: sk-proj-...
-# AI Model: gpt-4-turbo-preview
+# Settings > Translation > Translate with: AI model
+# Server address: https://api.openai.com
+# Key: sk-proj-...
+# Model: gpt-4-turbo-preview
 
 # ============================================
 # EXAMPLE 5: LibreTranslate (Self-hosted)
 # ============================================
-# Translation Mode: libretranslate
-# LibreTranslate Host: http://localhost:5000
-# LibreTranslate API Key: (leave empty if no auth)
+# Settings > Translation > Translate with: LibreTranslate
+# Server address: http://localhost:5000
+# Key: (leave empty if no auth)
 
 # ============================================
 # EXAMPLE 6: LibreTranslate (Cloud)
 # ============================================
-# Translation Mode: libretranslate
-# LibreTranslate Host: https://libretranslate.com
-# LibreTranslate API Key: your-api-key
-
-# ============================================
-# EXAMPLE 7: Internal Translation (Google Translate)
-# ============================================
-# Translation Mode: internal
-# (No additional configuration needed)
-# Uses Google Translate via translators library – requires internet.
+# Settings > Translation > Translate with: LibreTranslate
+# Server address: https://libretranslate.com
+# Key: your-api-key
 
 # ============================================
 # DISPLAY SETTINGS - OBS OVERLAY
 # ============================================
 # For a clean bottom-third overlay in OBS:
 # 
-# Recognized Text Size: 32
-# Translated Text Size: 24
-# Recognized Text Color: #FFFFFF (white)
-# Translated Text Color: #CCCCCC (light gray)
-# Text Alignment: center
-# Translation Position: after
-# Font Family: Arial
+# Settings > Captions > Quick looks: Subtitles
+# (or Outline only, for no background at all)
 #
 # OBS Browser Source Settings:
 # Width: 1920
 # Height: 200
-# CSS:
-#   body {
-#     background-color: rgba(0, 0, 0, 0);
-#     margin: 0px auto;
-#     overflow: hidden;
-#   }
+# No custom CSS needed.
 
 # ============================================
 # LANGUAGE CODES REFERENCE
@@ -129,25 +111,21 @@
 #   - vosk-model-fr-0.22 (1.4 GB)
 #
 # Download with:
-#   python download_models.py en-us
-#   python download_models.py es
-#   python download_models.py fr
+#   python download_vosk_models.py --lang en-us
+#   python download_vosk_models.py --lang es
+#   python download_vosk_models.py --lang fr
 
 # ============================================
 # DOCKER DEPLOYMENT
 # ============================================
 # Basic deployment:
-#   docker-compose up -d
-#
-# With custom session:
-#   Edit docker-compose.yml:
-#   command: ["--host", "0.0.0.0", "--port", "7860", "--session", "my-event"]
+#   docker compose up -d
 #
 # View logs:
-#   docker-compose logs -f
+#   docker compose logs -f
 #
 # Stop:
-#   docker-compose down
+#   docker compose down
 
 # ============================================
 # NETWORK SHARING
@@ -167,10 +145,9 @@
 # PERFORMANCE TIPS
 # ============================================
 # 1. Use smaller models for faster processing
-# 2. Disable interim results if not needed
-# 3. Use internal translation for fastest results
-# 4. Close unused browser tabs to free resources
-# 5. For Docker, allocate sufficient memory (2GB+)
+# 2. Turn off "Show words while you speak" if not needed
+# 3. Close unused browser tabs to free resources
+# 4. For Docker, allocate sufficient memory (2GB+)
 
 # ============================================
 # TROUBLESHOOTING
@@ -186,7 +163,6 @@
 #   - Verify model path is correct
 #
 # Translation not working:
-#   - Check internet connection (internal mode)
 #   - Verify API endpoints are accessible
 #   - Check API keys are correct
 #   - Review logs for error messages

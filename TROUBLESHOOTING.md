@@ -2,7 +2,7 @@
 
 ## Argos Translate Issues
 
-### "Argos not available" or translation returns placeholder
+### "Argos isn't installed" or "doesn't have this language yet"
 
 - Ensure `argostranslate` is installed (`pip install argostranslate`).
 - Download required language pairs with `download_argos_model.py`.
@@ -52,14 +52,12 @@
 ### Model not loading (Vosk)
 
 - Ensure the model directory contains the correct files (e.g., `am/`, `conf/`).
-- Click **Refresh Models** after placing a new model.
+- Reload the page after placing a new model.
 
 ### Translation not working
 
-- For **Internal** mode, an internet connection is required.
-- For **AI** mode, check the API endpoint and key.
-- For **LibreTranslate**, ensure the service is running and the API key (if any) is correct.
-- For **Argos**, verify the language pair is installed.
+The page names the server and what is wrong with it. **Open settings** next to the message goes to the right
+place. A key is removed when its address changes: type it again.
 
 ### Docker audio issues
 
@@ -80,31 +78,37 @@
 
 ## Sessions & Audio Sources
 
-### The session stopped by itself ("🔌 … session stopped")
+### The session stopped by itself ("The sound stopped")
 
 The audio source went away: a server device stopped delivering audio
 (unplugged), the browser mic was disconnected, tab sharing was stopped, the
-page was closed, or (Discord) you left the voice channel. The reason is in
-the Status box and the log. Silence never triggers this. Change the delay
-with **Auto-stop when audio is lost** in the Audio settings (0 = never).
+page was closed, or (Discord) you left the voice channel. The reason is on
+the page and in the log. Silence never triggers this. Change the delay
+with **Stop when the sound is gone** in Settings → Sound (0 = never).
 
 ### Browser mic stops after a network blip or page reload
 
-The page reconnects its audio by itself; the status shows *Connection lost —
-reconnecting…* in the meantime. After a reload, a running **Browser
-Microphone** session re-attaches the mic automatically. If the status says
-the browser paused audio, click anywhere on the page. **Tab / System Audio**
-has to be shared again: press ▶️ Start (on a running session that just
+The page reconnects its audio by itself; it says *Lost the connection.
+Reconnecting…* in the meantime. After a reload, a running
+microphone session re-attaches the mic automatically. If it says
+*Click anywhere to go on listening*, do that. A tab or screen
+has to be shared again: press **Start** (on a running session that just
 re-attaches the audio).
 
-### Start shows "error" / console says `withWs is not defined` (or another ReferenceError)
+### "This session is private"
 
-The browser is running an old or hand-merged copy of the page's script.
-Hard-reload (Ctrl+Shift+R). If it persists, the server has a mixed version
-of `voice_translator.py`; replace it with the repository version (don't
-merge it by hand) and rebuild. Check with
-`docker exec voice-translator grep -c withWs /app/voice_translator.py`,
-which should print `0`.
+This session is the owner's. Type the owner key
+(`VT_OWNER_KEY` in `.env`), or start your own.
+
+### "All places are taken" or "You already have other sessions listening"
+
+The limits for visitors. See [Who can use it](./README.md#who-can-use-it). If everybody counts as
+one address, the reverse proxy doesn't pass `X-Forwarded-For`.
+
+### "Can't reach that server" for a server that works
+
+On an open site, a visitor's own server has to be on the public internet. Set up servers at home in the
+owner's `main` session; visitors then find them under **This site's**.
 
 ### Browser audio never connects (WebSocket 404 in the browser console)
 
@@ -117,26 +121,24 @@ A `.py` file is missing on the server. Copy **all** `.py` files (and the
 `discord_bridge/` folder) and rebuild with `docker compose up -d --build`;
 the files are baked into the image, so restarting alone isn't enough.
 
-### "Invalid sample rate [PaErrorCode -9997]" (Server Audio Device)
+### "Invalid sample rate [PaErrorCode -9997]" (server sound card)
 
 Handled automatically now: devices that can't record at 16 kHz are opened at
 their own rate and resampled (the log says so). If it still fails, check the
-**Input Device** dropdown: device numbers can change after a rebuild or when
+**Input device** list: device numbers can change after a rebuild or when
 devices are plugged in or removed.
 
 ### Popout URL shows "Not found" in OBS
 
 The popout ID belongs to a session; it's saved in `settings/<session>.json`
-(make sure the `./settings` volume is mounted). A custom ID is saved when
-you press Enter or click away from the field; the Status box confirms it.
-Each ID can belong to only one session.
+(make sure the `./settings` volume is mounted). Each name can belong to only one session.
 
 ## Whisper: Latency & Hallucinations
 
 ### Captions lag behind / old audio being processed
 
-- Keep **Low-latency decoding** and **Live partial captions** on (Whisper →
-  Live mode) and lower **Max segment length** for more frequent updates.
+- Keep **Fast decoding** and **Show words while you speak** on (Settings →
+  Speech) and lower **Longest piece** for more frequent updates.
 - The log shows every request as `Whisper final: 2.8s audio in 0.41s`. If
   the second number is regularly larger than the first, the Whisper server
   itself is slower than real time: use a smaller model or a GPU.
@@ -146,18 +148,18 @@ Each ID can belong to only one session.
 ### "Thank you" / "Subscribe" / subtitle credits appear from nowhere
 
 These are Whisper hallucinations on noise or silence. Raise **Ignore sounds
-shorter than** (Audio → Voice Detection) if knocks or clicks still get
-through, and raise the **Detection threshold** if background noise opens
+shorter than** (Settings → Sound) if knocks or clicks still get
+through, and raise **Counts as speech from** if background noise opens
 segments. Keep **Condition on previous text** off. See
 [RECOGNITION_QUALITY.md](./RECOGNITION_QUALITY.md).
 
 ## Discord
 
-See [DISCORD.md](./DISCORD.md) for setup. Press **🔍 Check bot** first; it
+See [DISCORD.md](./DISCORD.md) for setup. Press **Test the bot** first; it
 reports most problems directly.
 
 - **"you're not in a voice channel on a server the bot is in"**: join a voice
-  channel first, and make sure the bot was invited to that server (Check bot
+  channel first, and make sure the bot was invited to that server (the test
   prints an invite link).
 - **"Discord login failed"**: the bot token is wrong or was reset.
 - **"Node.js is not installed" / "packages aren't installed"**: rebuild the
@@ -174,8 +176,8 @@ reports most problems directly.
   reconnecting` as a warning.
 - **The bot was dragged to another channel**: it goes back to the channel
   of the user it follows (logged as a warning).
-- **Someone isn't captioned**: check they're not in **Ignore these user IDs**,
-  and that **Max speakers on screen** isn't lower than the number of people
+- **Someone isn't captioned**: check they're not in **Leave out these user IDs**,
+  and that **Most people on screen** isn't lower than the number of people
   talking at once.
 - For more detail, the log shows the bridge's own messages as
   `Discord: …` (debug level).
