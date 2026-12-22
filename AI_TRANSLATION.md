@@ -82,8 +82,9 @@ different response shape), two more fields:
   anything else is treated as a dict key. If the path doesn't resolve, it
   automatically retries the default path before giving up.
 
-All four fields persist per-session like every other setting, and there's a
-"Reset these 4 fields to default" button in the Advanced accordion.
+All four are saved with the session like every other setting. Empty a field to
+go back to its default. They are under **Settings → Translation → Custom prompt
+and request**.
 
 This is intentionally an advanced/developer surface — the placeholder text
 in each field shows the exact default value being used when left blank, so
@@ -128,7 +129,7 @@ twice — for a large model that's a real amount of memory wasted for no
 reason, since it's the identical model file both times.
 
 Fixed with a small refcounted cache (`_acquire_vosk_model` /
-`_release_vosk_model` in `voice_translator.py`): the first session to use a
+`_release_vosk_model` in `app_core.py`): the first session to use a
 given model path loads it; every subsequent session using that *same* path
 gets a reference to the already-loaded `Model` object, and Vosk's own API is
 explicitly designed to support many independent `KaldiRecognizer` instances

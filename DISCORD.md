@@ -16,7 +16,8 @@ ignore list if you don't want it).
 
 1. **Create the bot.** Go to <https://discord.com/developers/applications>,
    click **New Application**, open **Bot**, and click **Reset Token** to get the
-   token. No privileged intents are needed.
+   token. No privileged intents are needed. A picture for it is in
+   [images/discord-bot-icon.png](./images/discord-bot-icon.png).
 2. **Give the app the token.** Either paste it into **Bot token** in the
    Discord settings of the web page (saved with the session, like every other
    setting), or set it once for all sessions in `docker-compose.yml`:
@@ -27,7 +28,7 @@ ignore list if you don't want it).
    ```
 
    Don't share the token with anyone; it controls the bot.
-3. **Invite the bot to your server(s).** Press **🔍 Check bot**: it logs
+3. **Invite the bot to your server(s).** Press **Test the bot** (Settings → Sound): it logs
    in, lists the servers the bot is in, and prints an invite link with the
    permissions it needs (View Channel, Connect, Speak). Inviting needs
    *Manage Server* on that server.
@@ -36,14 +37,14 @@ ignore list if you don't want it).
 
 ## Using it
 
-- Join a voice channel on a server the bot is in, then press **▶️ Start**.
-  The status shows `Listening to Discord: #channel (server)`.
+- Join a voice channel on a server the bot is in, then press **Start**.
+  The log shows which channel it joined.
 - The bot follows you: switch channels and it switches too. Leave voice and
   the session stops, like the auto-stop for a lost mic.
-- **Ignore these user IDs**: people who are never captioned (for example
+- **Leave out these user IDs**: people who are never captioned (for example
   your own ID, or a music bot). Changes apply immediately.
-- **Avatar side** (left/right), **Show names**, **Max speakers on screen**,
-  plus the usual font, colour, outline, alignment and **Vertical position**
+- **Picture side**, **Show names**, **Most people on screen**,
+  plus the usual font, colour, outline, alignment and **Place**
   settings all apply to the rows. Open popouts update themselves when you
   change these.
 - Translation uses the session's target language for everyone.

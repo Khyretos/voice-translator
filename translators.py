@@ -2,6 +2,8 @@ import json as _json
 
 import requests
 
+from problems import NotTranslated, explain
+
 try:
     import translators as ts
 except ImportError:
@@ -50,8 +52,9 @@ def _resolve_path(data, path: str):
 class TranslationService:
     """Handles translation using different backends"""
 
-    def __init__(self, settings: dict, logger):
+    def __init__(self, settings: dict, logger, http=None):
         self.settings = settings
+        self.http = http or requests
         self.logger = logger
 
     def translate(self, text: str, source_lang: str, target_lang: str) -> str:
@@ -68,7 +71,9 @@ class TranslationService:
                 return self._translate_libretranslate(text, source_lang, target_lang)
         except Exception as e:
             self.logger.log(f"Translation error ({mode}): {str(e)}", level="error")
-            return f"[Translation error: {str(e)}]"
+            name = "AI" if mode == "ai" else "LibreTranslate"
+            raise NotTranslated(explain(name, e)) from e
+        return ""
 
     def _build_ai_prompt(self, text: str, source_lang: str, target_lang: str) -> str:
         """Fill in the (possibly user-edited) prompt template, falling back
@@ -199,7 +204,7 @@ class TranslationService:
                 f"AI translation request to {url} with model {model}", level="info"
             )
 
-            response = requests.post(
+            response = self.http.post(
                 url, headers=headers, data=body_str.encode("utf-8"), timeout=10
             )
             response.raise_for_status()
@@ -248,7 +253,7 @@ class TranslationService:
                 f"LibreTranslate request to {url} ({src}->{tgt})", level="info"
             )
 
-            response = requests.post(url, json=payload, timeout=10)
+            response = self.http.post(url, json=payload, timeout=10)
             response.raise_for_status()
             result = response.json()
 
@@ -267,14 +272,5 @@ class TranslationService:
             return translated_text
 
         except requests.exceptions.ConnectionError:
-            self.logger.log(
-                "LibreTranslate connection error - is the server running?",
-                level="error",
-            )
-            return f"[LibreTranslate not reachable at {host}]"
-        except requests.exceptions.Timeout:
-            self.logger.log("LibreTranslate request timed out", level="error")
-            return "[LibreTranslate timeout]"
-        except Exception as e:
-            self.logger.log(f"LibreTranslate error: {str(e)}", level="error")
+            self.logger.log("LibreTranslate connection error - is the server running?", level="error")
             raise

@@ -6,9 +6,10 @@ import time
 import types
 import wave
 
-import discord_pipeline as dp
 import numpy as np
 import pytest
+
+import discord_pipeline as dp
 from discord_pipeline import DiscordPipeline
 from discord_source import DiscordBridge
 
@@ -189,7 +190,7 @@ def test_level_meter_drops_to_zero_when_nobody_talks():
 
 
 def test_watchdog_restarts_a_dead_processing_thread():
-    vt = pytest.importorskip("voice_translator")
+    vt = pytest.importorskip("app_core")
     ran = threading.Event()
     dead = threading.Thread(target=lambda: None)
     dead.start()
@@ -197,6 +198,7 @@ def test_watchdog_restarts_a_dead_processing_thread():
     health = []
     stub = types.SimpleNamespace(
         is_running=True,
+        visitor=False,
         process_thread=dead,
         logger=_Logger(),
         process_audio_hardware=ran.set,

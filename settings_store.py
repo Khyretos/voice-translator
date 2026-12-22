@@ -5,117 +5,23 @@ SETTINGS_DIR, so each named session keeps its own settings independently.
 
 import json
 import threading
+import time
 from pathlib import Path
 
 from session import DEFAULT_SLUG, sanitize_slug
+from settings_schema import DEFAULTS
 
 SETTINGS_DIR = Path("settings")
 SETTINGS_FILE = Path("settings.json")  # legacy single-file location (pre-slugs)
 
-# Keys that are safe to persist between sessions
-PERSISTABLE_KEYS = [
-    "audio_mode",
-    "recognition_engine",
-    "microphone",
-    "vosk_model",
-    "enable_translation",
-    "display_interim",
-    "translation_mode",
-    "source_language",
-    "target_language",
-    "font_family",
-    "custom_font",
-    "recognized_font_size",
-    "translated_font_size",
-    "recognized_color",
-    "translated_color",
-    "background_color",
-    "background_mode",
-    "background_opacity",
-    "text_alignment",
-    "vertical_alignment",
-    "translation_position",
-    "whisper_host",
-    "whisper_api_key",
-    "whisper_model",
-    "whisper_language",
-    "whisper_temperature",
-    "whisper_best_of",
-    "whisper_beam_size",
-    "whisper_patience",
-    "whisper_length_penalty",
-    "whisper_suppress_tokens",
-    "whisper_initial_prompt",
-    "whisper_condition_on_previous_text",
-    "whisper_temperature_increment_on_fallback",
-    "whisper_no_speech_threshold",
-    "whisper_logprob_threshold",
-    "whisper_compression_ratio_threshold",
-    "whisper_endpoint_url",
-    "whisper_response_text_path",
-    "whisper_translate_host",
-    "whisper_translate_api_key",
-    "whisper_translate_model",
-    "whisper_translate_temperature",
-    "whisper_translate_best_of",
-    "whisper_translate_beam_size",
-    "whisper_translate_patience",
-    "whisper_translate_length_penalty",
-    "whisper_translate_suppress_tokens",
-    "whisper_translate_initial_prompt",
-    "whisper_translate_condition_on_previous_text",
-    "whisper_translate_temperature_increment_on_fallback",
-    "whisper_translate_no_speech_threshold",
-    "whisper_translate_logprob_threshold",
-    "whisper_translate_compression_ratio_threshold",
-    "whisper_translate_endpoint_url",
-    "whisper_translate_response_text_path",
-    "argos_source_lang",
-    "argos_target_lang",
-    "libretranslate_host",
-    "libretranslate_api_key",
-    "fade_timeout",
-    "ai_host",
-    "ai_api_key",
-    "ai_model",
-    "ai_translation_prompt_template",
-    "ai_endpoint_url",
-    "ai_request_body_template",
-    "ai_response_text_path",
-    "outline_width",
-    "outline_color",
-    "translated_outline_width",
-    "translated_outline_color",
-    "vad_threshold",
-    "vad_end_silence_ms",
-    "vad_min_speech_ms",
-    "subtitle_mode",
-    "subtitle_cps",
-    "subtitle_max_lines",
-    "moonshine_language",
-    "moonshine_cache_dir",
-    "noise_filter_threshold",
-    # Session robustness / live latency (see SESSIONS.md, RECOGNITION_QUALITY.md)
-    "audio_watchdog_seconds",
-    "whisper_low_latency",
-    "whisper_interim",
-    "whisper_max_segment_s",
-    # Popout/OBS URL id — persisted so an OBS browser source keeps working
-    # across restarts and after changing it.
-    "popout_id",
-    # Discord voice channel source (see DISCORD.md)
-    "discord_bot_token",
-    "discord_user_id",
-    "discord_ignore_ids",
-    "discord_avatar_side",
-    "discord_show_names",
-    "discord_max_speakers",
-]
+# Keys that are kept between restarts: every setting, the popout/OBS URL id
+# (so an OBS browser source keeps working), whether a visitor made it, and which.
+PERSISTABLE_KEYS = [*DEFAULTS, "popout_id", "visitor", "visitor_id"]
 
 # Keys that identify one specific session and must never be copied into a
 # *different* session when it's seeded from main's settings. Two sessions
 # sharing a popout_id would fight over the same OBS URL.
-SESSION_UNIQUE_KEYS = ("popout_id",)
+SESSION_UNIQUE_KEYS = ("popout_id", "visitor", "visitor_id")
 
 _settings_save_timers: dict[str, threading.Timer] = {}
 _settings_save_lock = threading.Lock()
@@ -140,9 +46,10 @@ def _migrate_vad_threshold_in_place(data: dict) -> dict:
     return data
 
 
-def load_saved_settings(slug: str) -> dict:
+def load_saved_settings(slug: str, seed: bool = True) -> dict:
     """
     Load persisted settings for this slug. Returns empty dict on failure.
+    `seed=False`: only its own file, for a visitor (see app_core.visitor_start).
 
     If this slug has never been saved before, seed it from the "main"
     session's *current* settings — so any new named session starts from
@@ -164,6 +71,9 @@ def load_saved_settings(slug: str) -> dict:
                 data = _migrate_vad_threshold_in_place(json.load(f))
                 print(f"[SETTINGS] Loaded saved settings for '{slug}' from {path}")
                 return data
+
+        if not seed:
+            return {}
 
         if slug != DEFAULT_SLUG:
             main_path = _settings_path(DEFAULT_SLUG)
@@ -233,3 +143,35 @@ def find_slug_by_popout_id(popout_id: str) -> str | None:
         except Exception:
             continue
     return None
+
+
+def saved_visitor(slug: str) -> str | None:
+    """
+    Whose saved session this is: a visitor's id, "" for the owner's (or when
+    the file can't be read), None when it was never saved.
+    """
+    path = _settings_path(slug)
+    if not path.exists():
+        return None
+    try:
+        with open(path, "r") as f:
+            data = json.load(f)
+        # A visitor's session without an id belongs to nobody any more.
+        return str(data.get("visitor_id") or "unknown") if data.get("visitor") is True else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def forget_old_visitors(days: int, keep: set[str]):
+    """Delete the saved settings of visitors who haven't been back for `days`."""
+    if not SETTINGS_DIR.exists():
+        return
+    too_old = time.time() - days * 86400
+    for path in SETTINGS_DIR.glob("*.json"):
+        try:
+            if path.stem in keep or path.stat().st_mtime > too_old:
+                continue
+            if saved_visitor(path.stem):
+                path.unlink()
+        except OSError:
+            continue

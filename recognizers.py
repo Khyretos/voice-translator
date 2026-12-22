@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 import requests
 
+from problems import NotTranslated, explain
+
 os.environ.setdefault("ARGOS_PACKAGES_DIR", os.getcwd() + "/argos_models")
 
 try:
@@ -252,17 +254,10 @@ class ArgosTranslator:
         self.models_dir.mkdir(exist_ok=True)
         if ARGOS_AVAILABLE:
             argostranslate.package.settings.package_data_dir = str(self.models_dir)
-            try:
-                argostranslate.package.update_package_index()
-            except Exception as e:
-                if self.logger:
-                    self.logger.log(
-                        f"Argos package index update failed: {e}", level="warning"
-                    )
 
     def translate(self, text, source_lang, target_lang):
         if not ARGOS_AVAILABLE:
-            return f"[Argos not available: {text}]"
+            raise NotTranslated("Argos isn't installed on this server.")
         try:
             installed = argostranslate.translate.get_installed_languages()
             source = target = None
@@ -272,18 +267,20 @@ class ArgosTranslator:
                 if lang.code == target_lang or lang.code.startswith(target_lang):
                     target = lang
             if not source or not target:
-                return f"[Model not installed: {text}]"
+                raise NotTranslated("Argos doesn't have this language yet. Pick another one, or install it.")
             translation = source.get_translation(target)
             if not translation:
-                return f"[No translation available: {text}]"
+                raise NotTranslated("Argos can't translate between these two languages.")
             result = translation.translate(text)
             if self.logger:
                 self.logger.log(f"Argos: {text} -> {result}", level="info")
             return result
+        except NotTranslated:
+            raise
         except Exception as e:
             if self.logger:
                 self.logger.log(f"Argos translation error: {e}", level="error")
-            return text
+            raise NotTranslated("Argos couldn't translate this. The log says why.") from e
 
     def get_available_languages(self):
         if not ARGOS_AVAILABLE:
@@ -340,12 +337,15 @@ class WhisperRecognizer:
         compression_ratio_threshold=2.4,
         endpoint_url=None,
         response_text_path=None,
+        http=None,
     ):
+        self.problem = None  # why the last request failed, for the page
         self.host = host.rstrip("/")
         self.api_key = api_key
         self.model = model
         self.logger = logger
-        self.session = requests.Session()
+        # `http`: a session with its own rules, see access.public_only_session
+        self.session = http or requests.Session()
         if api_key:
             self.session.headers.update({"Authorization": f"Bearer {api_key}"})
         self.temperature = temperature
@@ -481,6 +481,7 @@ class WhisperRecognizer:
             data = self._build_data(language=language, task="transcribe")
             url = self.endpoint_url or f"{self.host}/audio/transcriptions"
             response = self.session.post(url, files=files, data=data, timeout=timeout)
+            self.problem = None if response.status_code == 200 else explain("Whisper", response.status_code)
             if response.status_code == 200:
                 return self._extract_text(response.json())
             else:
@@ -491,6 +492,7 @@ class WhisperRecognizer:
                     )
                 return ""
         except Exception as e:
+            self.problem = explain("Whisper", e)
             if self.logger:
                 self.logger.log(f"Whisper transcription error: {e}", level="error")
             return ""
@@ -508,6 +510,7 @@ class WhisperRecognizer:
             data = self._build_data(task="translate")
             url = self.endpoint_url or f"{self.host}/audio/translations"
             response = self.session.post(url, files=files, data=data, timeout=30)
+            self.problem = None if response.status_code == 200 else explain("Whisper", response.status_code)
             if response.status_code == 200:
                 return self._extract_text(response.json())
             else:
@@ -518,6 +521,7 @@ class WhisperRecognizer:
                     )
                 return ""
         except Exception as e:
+            self.problem = explain("Whisper", e)
             if self.logger:
                 self.logger.log(f"Whisper translation error: {e}", level="error")
             return ""

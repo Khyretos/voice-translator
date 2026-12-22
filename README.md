@@ -2,124 +2,20 @@
 
 As a software developer with limited Python expertise, I directed the development of srt-translator by iteratively prompting AI language models (Claude and DeepSeek) to generate the majority of the code. Through systematic debugging, precise requirements, and continuous validation of the AI's output, I guided the project from concept to a fully functional application. This process demonstrates my ability to leverage AI tools effectively while retaining full ownership of problem‑solving and architectural decisions.
 
-# 🎤 Voice Translator - Real-time Speech Recognition & Translation
+# Voice Translator
 
-A powerful, OBS-compatible voice recognition and translation app built with Python and Gradio. Supports multiple translation backends including AI models, offline Argos Translate, Whisper API, and LibreTranslate.
+Speak, and read it live in another language. Captions for calls and streams, on one page.
 
-## ✨ Features
+![The page while somebody talks](./images/live.png)
 
-### Core Functionality
+## What it does
 
-- **Real-time Voice Recognition** using Vosk (offline, open‑source), Whisper API (online, high accuracy), or Moonshine (offline, lightweight ONNX)
-- **Multiple Translation Backends**:
-  - **Argos Translate** – offline, open‑source translation (no internet required)
-  - **AI‑powered translation** – OpenAI‑compatible endpoints (Ollama, OpenAI, etc.), with the prompt, endpoint URL, request body shape, and response parsing all independently editable for non-standard APIs — see [AI_TRANSLATION.md](./AI_TRANSLATION.md)
-  - **Whisper Translate** – direct audio translation via Whisper API
-  - **LibreTranslate** – self‑hosted or cloud translation service
-  - **Internal translation** – using `translators` library (Google Translate, etc.)
-  - **Moonshine** – lightweight ONNX‑based local ASR. Auto‑downloads models from HuggingFace. Supports 8+ languages.
-- **Persistent, Named Sessions** – open `?session=<name>` (or `/<name>` behind a reverse-proxy rewrite) to get a session with its own settings that survives reloads, reconnects, and new tabs — it's freed only when you explicitly close it, never automatically. A plain visit with no name gives you the same stable `main` session every time. See [SESSIONS.md](./SESSIONS.md)
-- **Self-healing audio** – browser audio is captured on its own audio thread and reconnects by itself after a network blip; after a page reload a running browser-mic session re-attaches the mic automatically
-- **Auto-stop when the audio source is lost** – an unplugged mic or server device, a stopped tab share, or a closed tab stops recognition instead of leaving it "running" with no audio (configurable, 0 = off)
-- **Any Audio Source** – a server-side input device (including a virtual/loopback device routed from another app, e.g. Discord's desktop client), this device's browser microphone, or a shared browser tab/window/screen's audio (e.g. Discord in a browser tab, or Windows/ChromeOS system audio) — see [AUDIO_SOURCES.md](./AUDIO_SOURCES.md)
-- **Discord Voice Channel captions** – a bot joins your voice channel and captions (and translates) every speaker separately, with their avatar and name, as stacked rows in the OBS popout. See [DISCORD.md](./DISCORD.md)
-- **Live Whisper captions** – text appears while you're still talking (long speech is sent in pieces, plus live partial captions), requests never pile up behind a slow server, and greedy low-latency decoding is on by default — see [RECOGNITION_QUALITY.md](./RECOGNITION_QUALITY.md)
-- **Shared Model Loading** – two sessions using the *same* Vosk model share one copy in RAM instead of loading it twice
-- **Pop‑out Display** – separate window for OBS overlay; its ID is saved per session so the OBS URL survives restarts, and it restyles itself when you change display settings
-- **Interim Results** – show partial recognition as you speak
-- **Multi‑language Support** – recognize and translate between many languages
-
-### Display Customization
-
-- **Font, Size, Color** – fully customizable for both recognized and translated text
-- **Text Alignment** – left, center, or right
-- **Vertical Position** – top, middle, or bottom (bottom + a stream-sized popout = classic subtitles)
-- **Translation Position** – before or after the recognized text
-- **Background Color** – set any color (use `#00FF00` for chroma key), with adjustable opacity
-- **Background: whole area or behind text only** – "behind text only" draws a rounded box just behind each caption (and each Discord speaker row) that fades out with it, like a chat overlay; the rest of the browser source stays transparent
-- **Fade Timeout** – automatically fade text after a configurable pause
-- **Paced/Buffered Subtitle Mode** – each chunk is held on screen long enough to read both the recognized *and* translated text at your chosen reading speed, whichever is longer
-
-### Advanced Features
-
-- **Microphone Selection** – choose from available input devices
-- **Vosk Model Management** – load models from local `vosk_models/` directory
-- **Argos Model Management** – download and install offline translation models with `download_argos_model.py`
-- **Whisper API Integration** – use any OpenAI‑compatible Whisper server (e.g., `whisper.cpp`, `faster-whisper`); confidence thresholds (no-speech, log-prob, compression-ratio) are enforced client-side against the actual response, not just sent as unverified request params
-- **Hallucination guard** – desk knocks, clicks and coughs never reach Whisper (only sounds with enough actual speech are sent), and known "Thank you" / "Subscribe" / subtitle-credit outputs are filtered in several languages
-- **Any input device sample rate** – server devices that can't record at 16 kHz are opened at their native rate and resampled
-- **Docker Support** – easy deployment with Docker/Docker Compose
-- **Comprehensive Logging** – real‑time logs in UI and persistent file logs
-- **Crash-safe start/stop** – starting and stopping recognition (including double-clicks and fast start-then-stop) is serialized so it can't race and crash the process
-
-## Screenshots
-
-> The screenshots below predate the session/audio-source updates and may not
-> exactly match the current UI in those two areas — everything else is
-> still accurate.
-
-#### Session Management
-
-![alt text](./images/image-5.png)
-
-#### Vosk
-
-![alt text](./images/image-1.png)
-
-#### Whisper
-
-![alt text](./images/image.png)
-
-#### Moonshine
-
-![alt text](./images/image-2.png)
-
-### Mic options
-
-![alt text](./images/image-3.png)
-
-### Translation
-
-#### Argos
-
-![alt text](./images/image-9.png)
-
-#### AI
-
-![alt text](./images/image-10.png)
-
-#### Libretranslate
-
-![alt text](./images/image-11.png)
-
-#### Whisper translate
-
-![alt text](./images/image-4.png)
-
-### Display
-
-![alt text](./images/image-6.png)
-
-### Display Style
-
-![alt text](./images/image-7.png)
-
-### Subtitle Timing
-
-![alt text](./images/image-8.png)
-
-### Discord Voice Channel
-
-<!-- Placeholder: add the screenshots as images/discord-settings.png and
-     images/discord-popout.png and they'll show up here. -->
-
-#### Settings
-
-![Discord settings panel](./images/discord-settings.png)
-
-#### Per-speaker captions in the OBS popout
-
-![Discord speakers in the popout](./images/discord-popout.png)
+- **Listens** to your microphone, a shared tab or screen, a Discord call, or a sound card in the server
+- **Writes it down** with Vosk or Moonshine (run here) or any Whisper server
+- **Translates** with Argos (runs here), an AI model, LibreTranslate or Whisper
+- **Shows it in OBS** as a browser source, with your own font, colours and place
+- **Keeps** what was said on the page, to copy or save
+- **Can stay open to everyone**: each visitor gets a private session, within limits
 
 ## 📋 Requirements
 
@@ -133,7 +29,7 @@ A powerful, OBS-compatible voice recognition and translation app built with Pyth
 
 ### Python Dependencies
 
-See `requirements.txt` for the full, current list (gradio, vosk, sounddevice, moonshine-voice, webrtcvad, numpy, requests, translators, argostranslate, and a few supporting packages). For running the test suite, see `requirements-dev.txt`.
+See `requirements.txt` for the full, current list (fastapi, uvicorn, vosk, sounddevice, moonshine-voice, webrtcvad, numpy, requests, translators, argostranslate, and a few supporting packages). For running the test suite, see `requirements-dev.txt`.
 
 ## 🚀 Installation
 
@@ -193,7 +89,7 @@ See `requirements.txt` for the full, current list (gradio, vosk, sounddevice, mo
 7. **Run the application**
 
    ```bash
-   python voice_translator.py
+   python voice_translator.py --home
    ```
 
    Open your browser at <http://localhost:7860>.
@@ -208,228 +104,175 @@ cd voice-translator
 docker compose up -d --build
 ```
 
-Open `http://<this computer>:7860`. That is the whole install: the first start downloads a small
+Open `http://<this computer>:7860`. For yourself or your home, first put `VT_HOME=true` in `.env`
+(see [Who can use it](#-who-can-use-it)). That is the whole install: the first start downloads a small
 English Vosk model into `./vosk_models/` (pick another with `VOSK_DEFAULT_MODEL` in `.env`, or add
 more with `docker compose run --rm voice-translator python download_vosk_models.py --list`);
 Moonshine and Whisper fetch their own models.
 
 Optional, in files next to `docker-compose.yml`:
 
-- `.env` (see `.env.example`): port, default Vosk model, idle-session timeout, Discord bot token.
+- `.env` (see `.env.example`): port, default Vosk model, Discord bot token, and the rules for an
+  [open site](#-who-can-use-it).
 - `docker-compose.override.yml` (see `docker-compose.override.example.yml`): a sound card
-  (`/dev/snd`, Linux hosts) for the "Microphone" source, a reverse proxy's network, a fixed
-  container name. Without a sound card, use the browser microphone or browser tab audio.
+  (`/dev/snd`, Linux hosts) for the "Server sound card" source, a reverse proxy's network, a fixed
+  container name. Without a sound card, use your own microphone or a shared tab.
 
 Behind a reverse proxy: forward your domain to port 7860 (websockets on) and set
 `VT_PORT=127.0.0.1:7860`.
 
-Update: `git pull && docker compose up -d --build` (the Python files are baked into the image,
+Update: `git pull && docker compose up -d --build` (the files are baked into the image,
 so a restart alone doesn't pick them up).
 
 ### Docker – Additional Notes
 
 - **Building the image** requires internet access to download `gcc` and Python headers inside the container; these build tools are removed again afterward to keep the image slim.
-- **Audio access** on Linux: add `/dev/snd` in `docker-compose.override.yml` (see the example). On macOS/Windows, Docker Desktop has no `/dev/snd`; use browser audio mode instead.
+- **Audio access** on Linux: add `/dev/snd` in `docker-compose.override.yml` (see the example). On macOS/Windows, Docker Desktop has no `/dev/snd`; use your own microphone or a shared tab instead.
 - **Moonshine (local ONNX model)** is included in `requirements.txt` by default now.
 - **Folders** – `./vosk_models`, `./argos_models`, `./moonshine_models`, `./fonts`, `./logs` and **`./settings`** (where every named session's settings live) are created next to `docker-compose.yml` on the first start and kept across rebuilds.
-- **Sessions are permanent by default** — silence never stops a session, however long it lasts. Recognition only stops by itself when the audio source is actually gone (see *Auto-stop when audio is lost* in the Audio settings). `IDLE_SESSION_TIMEOUT_SECONDS` in `.env` is opt-in (off by default, `0`) and even when set only ever considers *stopped* sessions left idle, never a running one. See [SESSIONS.md](./SESSIONS.md).
-- **Discord support** — the image also contains Node.js and the Discord bridge's packages (a separate build stage). A bot token can go in `DISCORD_BOT_TOKEN` in `.env`, or per session in the UI. See [DISCORD.md](./DISCORD.md).
+- **Sessions are permanent by default** — silence never stops a session, however long it lasts. Recognition only stops by itself when the audio source is actually gone (**Settings → Sound → Stop when the sound is gone**). `IDLE_SESSION_TIMEOUT_SECONDS` in `.env` is opt-in (off by default, `0`) and even when set only ever considers *stopped* sessions left idle, never a running one. See [SESSIONS.md](./SESSIONS.md).
+- **Discord support** — the image also contains Node.js and the Discord bridge's packages (a separate build stage). A bot token can go in `DISCORD_BOT_TOKEN` in `.env`, or per session in the settings. See [DISCORD.md](./DISCORD.md).
 
-## 🎮 Usage
+## How to use it
 
-### Basic Setup
+1. Pick **Listen to**, **Speech engine**, **Spoken language** and **Translate to**.
+2. Press **Start** and talk.
+3. For a stream: copy the address under **Put it on your stream** into a **Browser** source in OBS.
 
-1. **Select Recognition Engine:**
-   - **Vosk** (offline, fast) – choose a model from the dropdown
-   - **Whisper** (online, more accurate) – configure Whisper API host and model
-   - **Moonshine** (offline, lightweight) – choose a language, model downloads automatically
+The bars next to the button show how loud it really is. The coloured ones count as speech.
 
-2. **Choose Audio Source:**
-   - **Server Audio Device** – any input device the server can see, including a virtual/loopback device if you route another app's output through one (see [AUDIO_SOURCES.md](./AUDIO_SOURCES.md))
-   - **Browser Microphone** – this device's mic, streamed over the network
-   - **Browser Tab / System Audio** – share a browser tab, window, or screen with "share audio" checked (e.g. a Discord web tab, or Windows/ChromeOS system audio)
-   - **Discord Voice Channel** – a bot joins the voice channel you're in and captions each speaker separately (see [🎧 Discord](#-discord-voice-channel) below)
+Everything else is under **Settings**:
 
-3. **Configure Translation** (optional):
-   - **Argos** – offline translation using downloaded Argos models
-   - **AI** – OpenAI‑compatible endpoint (e.g., Ollama, OpenAI) — see [AI_TRANSLATION.md](./AI_TRANSLATION.md) for editing the prompt/endpoint/request/response shape
-   - **Whisper Translate** – direct audio translation via Whisper API
-   - **LibreTranslate** – self‑hosted or cloud instance
-   - **Internal** – uses Google Translate (internet required)
+| Tab | What is there |
+| --- | --- |
+| Speech | Vosk, Whisper or Moonshine, and their servers and models |
+| Sound | Where the sound comes from, a sound test, when something counts as speech |
+| Translation | Argos, AI model, LibreTranslate or Whisper, and their servers |
+| Captions | Four quick looks, font, colours, place, outline, reading speed |
+| Session | Open, make or close sessions, the log, reset |
 
-4. **Set Source and Target Languages** (format: `en-US` for Vosk/Whisper, `en` for translation)
+![The settings, next to the captions](./images/settings.png)
 
-5. **Click "Start"** – begin speaking. The recognized text and its translation appear in the display panel.
+More about each part:
 
-6. **Use the Pop‑out URL** for OBS – open the provided URL in a browser source in OBS.
+- [AUDIO_SOURCES.md](./AUDIO_SOURCES.md): microphone, tab, screen, virtual devices
+- [DISCORD.md](./DISCORD.md): captions for everyone in a voice channel
+- [AI_TRANSLATION.md](./AI_TRANSLATION.md): your own prompt, address and request
+- [RECOGNITION_QUALITY.md](./RECOGNITION_QUALITY.md): fewer mistakes, less delay
+- [SESSIONS.md](./SESSIONS.md): how sessions work
+- [CONFIG_EXAMPLES.txt](./CONFIG_EXAMPLES.txt): ready-to-use setups
+- [TROUBLESHOOTING.md](./TROUBLESHOOTING.md): when something doesn't work
 
-### Translation Configuration Examples
+### OBS
 
-**Argos (Offline)**
+- 1920×200 makes a caption bar. For subtitles over the whole stream use 1920×1080 and **Captions → Place → Bottom**.
+- **Background covers → Only behind text** leaves the rest see-through. No custom CSS needed.
+- Changes to the look show up in OBS by themselves.
+- **Pick your own address** gives a readable one, like `/popout/my_stream`. It stays the same after a restart.
 
-```text
-Translation Mode: argos
-Source Language Code: en
-Target Language Code: es
+### Your own fonts
+
+Put `.ttf`, `.otf`, `.woff` or `.woff2` files in `fonts/`. They appear in the font list.
+
+## 🔓 Who can use it
+
+**Only you or your home:** set `VT_HOME=true` in `.env`, or start with `--home`. Whoever can open the
+page can then use and change everything. Never do this on the internet.
+
+**Open to everyone:** set these two in `.env`.
+
+```bash
+VT_OWNER_KEY=<a long random password>
+VT_OWN_HOSTS=<the name of your site, like voice.example.com>
 ```
 
-*Requires the corresponding Argos models installed.*
+With nothing set, everybody is a visitor and nobody is the owner. An owner key always wins from
+`VT_HOME`. On an open site:
 
-**AI (Ollama)**
+- **Visitors** need no login. Each gets a private session that only opens in their own browser.
+- **You** open `/?session=main`, type the owner key once, and that browser is the owner's from then on.
+  Sessions that existed before are yours too.
+- **"This site's" servers**: the Whisper, AI and LibreTranslate servers set up in `main` can be used by
+  visitors. They never see the address or the key.
+- **A visitor's own server** has to be on the public internet. Addresses in your home network, and
+  your site's own address, are refused.
+- **What visitors say isn't saved.** Their settings are, for 30 days.
+- The addresses for OBS keep working for whoever has them.
 
-```text
-Translation Mode: ai
-AI Host: http://localhost:11434
-AI Model: llama3.2
-(Leave API key empty — /v1/chat/completions is appended automatically)
-```
+Limits for visitors. You have none.
 
-**Whisper Translate**
+| Variable | Default | What it limits |
+| --- | --- | --- |
+| `VT_MAX_LISTENERS` | 4 | Visitors listening at the same time |
+| `VT_MAX_LISTENERS_PER_IP` | 2 | The same, from one address |
+| `VT_MAX_MINUTES` | 60 | How long one turn lasts |
+| `VT_SERVER_SLOTS` | 2 | Requests to each of your servers at the same time |
+| `VT_MAX_MODEL_MB` | 500 | Largest Vosk model a visitor may load |
+| `VT_MAX_SESSIONS` | 200 | Visitor sessions in memory |
+| `VT_VISITOR_IDLE_MINUTES` | 30 | When a stopped one leaves memory |
+| `VT_VISITOR_KEEP_DAYS` | 30 | When its saved settings are deleted |
 
-```text
-Translation Mode: whisper_translate
-Whisper API Host: http://localhost:9000
-(Translates audio directly to English)
-```
+`0` means no limit for the first three, `VT_MAX_MODEL_MB` and `VT_MAX_SESSIONS`. The reverse proxy has
+to pass `X-Forwarded-For`, or all visitors count as one address.
 
-**LibreTranslate (Self‑hosted)**
+## 🔧 Configuration
 
-```text
-Translation Mode: libretranslate
-LibreTranslate Host: http://localhost:5000
-(API key if required)
-```
+| Argument | Variable | Default |
+| --- | --- | --- |
+| `--host` | `VT_HOST` | `0.0.0.0` |
+| `--port` | `VT_LISTEN_PORT` | `7860` |
+| `--home` | `VT_HOME` | off: see [Who can use it](#-who-can-use-it) |
 
-### 🎚️ Voice Activity Detection (VAD)
+- `VOSK_DEFAULT_MODEL`: Vosk model the first start downloads when `vosk_models/` is empty (default `vosk-model-small-en-us-0.15`; empty: none)
+- `IDLE_SESSION_TIMEOUT_SECONDS`: free the memory of **stopped** sessions after this many idle seconds (default `0`: never)
+- `DISCORD_BOT_TOKEN`: bot for your own sessions that leave the token empty. Never used for visitors.
+- The `VT_…` limits: see [Who can use it](#-who-can-use-it)
 
-Adjust when the app detects speech:
+### Servers in .env
 
-- **Threshold (dB)** – sensitivity. Lower values (‑60) detect whispers, higher (‑10) only loud speech.
-- **End‑of‑speech pause** – how long silence waits before sending a segment to Whisper/Moonshine (Vosk has its own internal endpointer and isn't affected by this). Default is 300 ms — short pauses (breathing, thinking) shorter than this get fragmented into tiny clips, which is exactly what triggers Whisper to hallucinate filler text like "thank you". Raise further (500–800 ms) if phrases still get cut off; lower it if replies feel laggy.
-- **Ignore sounds shorter than** – Whisper only: a sound needs at least this much actual speech (default 200 ms) to be sent, so knocks and clicks don't turn into "Thank you". Lower it if very short replies get dropped.
-- **Auto-stop when audio is lost** – stop recognition when the source disappears (default 8 s; 0 = never).
-- **Noise filter** – removes clicks, keyboard, and background hum. 0 = off, 1 = aggressive (may soften speech).
+The Whisper, AI and LibreTranslate servers can be set in `.env`, so a key is never typed into the page:
 
-### 📺 Subtitle Display Modes
+| Server | Address | Key | Model |
+| --- | --- | --- | --- |
+| Whisper | `VT_WHISPER_HOST` | `VT_WHISPER_KEY` | `VT_WHISPER_MODEL` |
+| AI model | `VT_AI_HOST` | `VT_AI_KEY` | `VT_AI_MODEL` |
+| LibreTranslate | `VT_LIBRETRANSLATE_HOST` | `VT_LIBRETRANSLATE_KEY` | |
 
-- **Instant** – text appears immediately, fades after timeout.
-- **Buffered (paced)** – sentences queue up and are shown in chunks. Each chunk stays on screen long enough to read *both* the recognized and translated text (whichever is longer) at the chosen **characters per second** (CPS). Ideal for fast speakers or Whisper (which sends whole phrases). When translation is on, each utterance is kept as one atomic chunk rather than independently re-splitting the recognized and translated text by their own punctuation — sentence counts routinely don't match across languages, so independent splitting used to produce mismatched or blank-translation pairs.
+- Use the address as the container sees it, so a server that only answers at home works too.
+- They are then **This site's** servers, chosen by default in your own sessions.
+- They come before what is typed in `main`. An empty key means the server needs none.
 
-### ✍️ Text Outline
+When a server fails, the page says so and why. The captions go on without the translation, and nothing
+about it shows on your stream.
 
-Add a stroke around recognized and translated text. Useful for better readability on bright backgrounds. Set width (pixels) and color.
+Your own sessions are logged on the page (**Session → Log**) and in `logs/`.
 
-### 🔤 Custom Fonts
-
-Place `.ttf`, `.otf`, `.woff`, or `.woff2` files in the `fonts/` directory (created automatically). They appear in the font dropdown as `[Custom] fontname`.
-
-### 🎙️ Microphone Test
-
-Before starting recognition, click **Test Mic** to see the level meter without transcribing. Useful to check your input is working and to set the VAD threshold. Works for all three audio sources, including tab/system audio.
-
-### 👥 Sessions
-
-Sessions are persistent and named, not tied to a browser tab:
-
-- Visit the site with no session specified → you get the same **`main`** session every time, stable across reloads and new tabs.
-- Open or create a separate, independently-configured session from the **session switcher** in the header (type a name → **Go**, or **New** for a random one), or by navigating directly to `?session=<name>`.
-- A session lives until you explicitly close it (via the **Manage Sessions** panel) — closing a tab, reloading, or a network blip never destroys it. Silence is handled by the recognizer, not by tearing down the session.
-- Each session has its own settings, saved independently under `settings/<name>.json`.
-
-Full details, including how to get pretty `/<name>` URLs via an nginx rewrite, in [SESSIONS.md](./SESSIONS.md).
-
-### 🔗 Pop‑out Custom ID
-
-Each session gets a random pop‑out ID the first time it's created. Enter a custom ID (letters, numbers, underscores, hyphens) and press Enter or click away to use a readable URL, e.g., `http://localhost:7860/popout/my_stream`. The ID is saved with the session, so the OBS URL keeps working after restarts, and each ID can only belong to one session.
-
-### 🐳 Docker Audio Passthrough
-
-- **Linux**: Hardware microphone works via `/dev/snd` passthrough (add it in `docker-compose.override.yml`, see the example).
-- **macOS / Windows**: Docker Desktop does not support `/dev/snd`. Use **browser microphone** or **browser tab/system audio** mode instead – both work without host sound device access.
-
-### 🤖 Whisper Advanced Parameters
-
-Expand the **Advanced Whisper Parameters** accordion to fine‑tune transcription (temperature, beam size, no‑speech threshold, etc.). These thresholds are now actually enforced against the response, not just sent as request params — see [RECOGNITION_QUALITY.md](./RECOGNITION_QUALITY.md). See the [OpenAI Whisper API docs](https://platform.openai.com/docs/api-reference/audio/createTranscription) for what each parameter does.
-
-### ⚡ Whisper Live Mode
-
-In the Whisper settings, **Live mode** keeps captions close to real time:
-**Low-latency decoding** (greedy, overrides beam size / best-of),
-**Live partial captions** (the sentence so far, refreshed while you speak), and
-**Max segment length** (long speech is sent in pieces, default 6 s). See
-[RECOGNITION_QUALITY.md](./RECOGNITION_QUALITY.md).
-
-### 🎧 Discord Voice Channel
-
-Pick **Discord Voice Channel** as the audio source, enter a bot token and your
-Discord user ID, and press Start while you're in a voice channel. The bot
-joins, follows you between channels, and each speaker gets their own caption
-row (avatar left or right, optional names, max rows on screen). Use **Check
-bot** to verify the token and get an invite link, and **Ignore these user IDs**
-for people who shouldn't be captioned. Works with Whisper and Vosk. Setup and
-limits: [DISCORD.md](./DISCORD.md).
-
-### Display Customization
-
-Open the **Display Style** accordion to adjust:
-
-- Font family, sizes, colors
-- Text alignment (left/center/right) and vertical position (top/middle/bottom)
-- Translation position (before/after)
-- Fade timeout
-
-### OBS Integration
-
-1. Start the app.
-2. Copy the **Popout URL** from the UI (e.g., `http://localhost:7860/popout/abc123`).
-3. In OBS, add a **Browser Source** and paste the URL.
-4. Set desired width/height — e.g. 1920×200 for a caption bar, or 1920×1080 with **Vertical position: Bottom** for subtitles over the whole stream.
-5. For a background only behind the text (the rest of the source transparent), set **Background → Behind text only** in the display settings; no custom CSS needed.
-
-Changing display settings in the app updates an open popout by itself — no need to refresh the browser source.
-
-## 📁 Project Structure
+## 📁 Project structure
 
 ```text
-voice-translator/
-├── voice_translator.py    # Entry point: VoiceTranslatorApp, create_ui(), FastAPI routes, uvicorn.run()
-├── session.py              # Persistent session-slug resolution (SessionSlugMiddleware, get_slug)
-├── settings_store.py       # Per-slug settings persistence (load/persist, PERSISTABLE_KEYS)
-├── vad.py                  # FastVAD — voice activity detection + preprocessing
-├── subtitles.py            # SubtitleManager — subtitle buffering/pacing
-├── recognizers.py          # ArgosTranslator, WhisperRecognizer, MoonshineRecognizer, hallucination filtering
-├── live_whisper.py         # LiveWhisperWorker — ordered, non-backlogging Whisper requests + interim captions
-├── audio_input.py          # Server input devices at any sample rate, resampled to 16 kHz
-├── discord_source.py       # Starts/talks to the Discord bridge process
-├── discord_pipeline.py     # Per-speaker VAD + recognition for the Discord source
-├── discord_bridge/         # Node.js Discord bot (bridge.js) that receives each speaker's audio
-├── translators.py          # TranslationService — AI / LibreTranslate / Argos dispatch
-├── logger.py                # Logging module
-├── requirements.txt        # Python dependencies
-├── requirements-dev.txt    # + pytest, for running the test suite
-├── tests/                  # pytest suite for everything above except the entry point (see below)
-├── download_vosk_models.py # Vosk model downloader
-├── download_argos_model.py # Argos Translate model downloader
-├── Dockerfile               # Docker configuration
-├── docker-compose.yml       # Docker Compose
-├── README.md                 # This file
-├── QUICKSTART.md            # Quick start guide
-├── TROUBLESHOOTING.md       # Troubleshooting guide
-├── SESSIONS.md               # Named/persistent session design + nginx pretty-URL setup
-├── AUDIO_SOURCES.md          # The audio source options, and routing another app's audio in
-├── DISCORD.md                # Discord voice channel captions: setup, usage, limits
-├── AI_TRANSLATION.md         # Editable AI prompt/endpoint/request/response shape
-├── RECOGNITION_QUALITY.md    # VAD tuning + the Whisper hallucination fixes
-├── REFACTOR.md               # Why the code is split the way it is, and how it's tested
-├── CONFIG_EXAMPLES.txt       # Example configurations
-├── vosk_models/              # Vosk models directory
-├── argos_models/             # Argos Translate models directory
-├── moonshine_models/         # Moonshine models directory (auto-downloaded)
-├── settings/                  # Per-session settings (one JSON file per session name)
-└── logs/                      # Application logs
+voice_translator.py     Starts the web server
+web.py                  The page, its JSON API, the audio WebSocket, the OBS popout
+static/                 The page itself: HTML, CSS and JavaScript, no build step
+app_core.py             VoiceTranslatorApp (one per session) and the list of sessions
+settings_schema.py      Every setting: its default, its limits, and how the page shows it
+access.py               Owner and visitors, limits, and which addresses may be called
+session.py              Session names
+settings_store.py       Saves each session's settings in settings/<name>.json
+vad.py                  Tells speech from silence and noise
+subtitles.py            What is on screen, and for how long
+recognizers.py          Argos, Whisper, Moonshine, and the filter for made-up sentences
+live_whisper.py         Whisper requests in order, without a queue building up
+translators.py          AI, LibreTranslate and Argos
+audio_input.py          Server sound cards at any sample rate
+discord_source.py       Starts the Discord bridge
+discord_pipeline.py     Speech recognition for each person in the call
+discord_bridge/         The Discord bot (Node.js)
+logger.py               The log
+tests/                  pytest
 ```
 
-`voice_translator.py` still holds `VoiceTranslatorApp` and `create_ui()` — the orchestration layer, deeply tied to Gradio's request model, `sounddevice`, and `vosk`. Everything else was split out specifically because it's self-contained enough to run and test in isolation. See [REFACTOR.md](./REFACTOR.md) for the reasoning.
+Colours and the four themes come from `static/kk-theme.css`. `static/app.css` only uses its variables.
+To add a setting, add one line to `settings_schema.py`: the page draws it.
 
 ## 🧪 Testing
 
@@ -438,83 +281,14 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-A pytest suite covers `session.py`, `settings_store.py`, `vad.py`,
-`subtitles.py`, `recognizers.py`, `translators.py`, `live_whisper.py`,
-`audio_input.py` and the Discord bridge — session-slug resolution,
-per-session settings persistence, VAD segmentation and knock rejection,
-subtitle timing/pacing, per-speaker captions, hallucination filtering,
-Whisper request ordering, resampling, and the editable AI prompt/endpoint
-logic. The Discord bridge test runs the real Node process in its
-fake-speaker mode and is skipped if Node isn't installed. Runs in a few seconds with no vosk models, audio hardware, or
-running Gradio server required. See [REFACTOR.md](./REFACTOR.md) for what's
-covered and why `voice_translator.py` itself (the Gradio UI + FastAPI
-routes) isn't part of the automated suite.
-
-## 🔧 Configuration
-
-### Command Line Arguments
-
-| Argument  | Description                                 |
-| --------- | ------------------------------------------- |
-| `--host`  | Host to bind to (default: `0.0.0.0`)        |
-| `--port`  | Port to bind to (default: `7860`)           |
-| `--share` | Create a public share link (Gradio feature) |
-
-### Environment Variables (Docker)
-
-- `GRADIO_SERVER_NAME` – set to `0.0.0.0` inside container
-- `GRADIO_SERVER_PORT` – default `7860`
-- `VOSK_DEFAULT_MODEL` – Vosk model the first start downloads when `vosk_models/` is empty (default `vosk-model-small-en-us-0.15`; empty: none)
-- `IDLE_SESSION_TIMEOUT_SECONDS` – opt-in auto-close for **stopped** sessions left idle this many seconds; `0`/unset (default) disables it entirely. Never affects an actively-listening session regardless of this setting. See [SESSIONS.md](./SESSIONS.md).
-
-## 📊 Logging
-
-- All activities are logged in real‑time in the UI (last 50 entries).
-- Logs are also saved to `logs/` with session identifiers.
-
-## 🎯 Use Cases
-
-- **Live Streaming** – real‑time translation overlay for multilingual streams
-- **Presentations** – live translation for international audiences
-- **Meetings** – real‑time transcription and translation
-- **Accessibility** – speech‑to‑text with translation support
-- **Language Learning** – see translations as you practice speaking
-
-## 🐛 Troubleshooting
-
-See the [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) file for common issues and solutions.
-
-## 🤝 Contributing
-
-Contributions are welcome! Areas for improvement:
-
-- Additional translation backends
-- More display customization options
-- Performance optimizations
-- Additional language models
-- UI/UX enhancements
+It takes a few seconds and needs no models, sound card or servers. The Discord test runs the real
+bridge with made-up speakers, and is skipped without Node.
 
 ## 📝 License
 
-This project uses several open‑source components:
+This project uses, among others:
 
-- Vosk – Apache 2.0 License
-- Gradio – Apache 2.0 License
-- Argos Translate – MIT License
-- translators – MIT License
-
-## 🙏 Acknowledgments
-
-- Vosk – speech recognition toolkit
-
-- Argos Translate – offline translation library
-
-- Gradio – web UI framework
-
-- LibreTranslate – free and open‑source translation API
-
-- translators – multi‑engine translation library
-
-- Ollama – local AI model runner
-
-Happy Translating! 🌍🎤✨
+- Vosk: Apache 2.0
+- FastAPI: MIT, Uvicorn: BSD
+- Argos Translate: MIT
+- Inter and JetBrains Mono: SIL Open Font License

@@ -15,6 +15,6 @@ if exist "venv\Scripts\activate.bat" (
 )
 
 REM Start the application
-python voice_translator.py --host 127.0.0.1
+python voice_translator.py --home --host 127.0.0.1
 
 pause

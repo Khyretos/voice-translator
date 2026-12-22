@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+
 from vad import _F_BYTES, FastVAD
 
 

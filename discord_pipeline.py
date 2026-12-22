@@ -17,6 +17,7 @@ import threading
 import time
 
 import numpy as np
+
 from discord_source import DiscordBridge, bridge_available, parse_id_list
 from live_whisper import LiveWhisperWorker
 
@@ -80,10 +81,10 @@ class DiscordPipeline:
         problem = bridge_available()
         if problem:
             return False, f"❌ Discord: {problem}"
-        token = (s.get("discord_bot_token") or "").strip() or _env_token()
+        token = (s.get("discord_bot_token") or "").strip() or _env_token(self.app)
         follow = (s.get("discord_user_id") or "").strip()
         if not token and not fake_wav:
-            return False, "❌ Discord: set the bot token first (Audio → Discord)"
+            return False, "❌ Discord: fill in the bot token first (Settings → Sound)"
         if not follow.isdigit() and not fake_wav:
             return False, "❌ Discord: enter your Discord user ID (numbers only)"
         self._fake_wav = fake_wav
@@ -132,7 +133,7 @@ class DiscordPipeline:
             log(f"Discord: {why} — restarting the Discord connection", level="warning")
             old = self.bridge
             s = self.app.settings
-            token = (s.get("discord_bot_token") or "").strip() or _env_token()
+            token = (s.get("discord_bot_token") or "").strip() or _env_token(self.app)
             follow = (s.get("discord_user_id") or "").strip()
             self._spawn(token, follow)  # new generation: the old one's exit is ignored
             if old is not None:
@@ -271,7 +272,7 @@ class DiscordPipeline:
             return sp
         app = self.app
         sp = _Speaker(uid)
-        if app.settings.get("recognition_engine") == "vosk":
+        if app._engine == "vosk":
             from vosk import KaldiRecognizer
 
             sp.recognizer = KaldiRecognizer(app.model, 16000)
@@ -339,7 +340,12 @@ class DiscordPipeline:
         return max(1, len(self.speakers))
 
 
-def _env_token() -> str:
+def _env_token(app) -> str:
+    """This site's own bot. Never for a visitor: it would let them listen in on
+    any voice channel the bot can see."""
     import os
+
+    if getattr(app, "visitor", False):
+        return ""
 
     return (os.environ.get("DISCORD_BOT_TOKEN") or "").strip()

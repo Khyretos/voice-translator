@@ -5,13 +5,18 @@ from pathlib import Path
 
 
 class Logger:
-    def __init__(self, session_id=None):
+    def __init__(self, session_id=None, keep=True):
+        """keep=False: only the page's own log, nothing on disk or in the server's log.
+        For visitors, because the log holds what they say."""
         self.session_id = session_id or "default"
-        self.log_dir = Path("logs")
-        self.log_dir.mkdir(exist_ok=True)
-
         # In-memory log buffer for UI display (per session)
         self.log_buffer = deque(maxlen=100)
+        self.logger = None
+        if not keep:
+            return
+
+        self.log_dir = Path("logs")
+        self.log_dir.mkdir(exist_ok=True)
 
         # File logger
         log_filename = (
@@ -55,6 +60,8 @@ class Logger:
         log_entry = f"[{timestamp}] [{level.upper()}] {message}"
         self.log_buffer.append(log_entry)
 
+        if self.logger is None:
+            return
         # Log to file
         if level == "debug":
             self.logger.debug(message)
