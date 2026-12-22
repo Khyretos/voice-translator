@@ -20,8 +20,12 @@ export const audio = new BrowserAudio({
   onStopped: (why, moved) => { if (moved) notice(why); },
 });
 
+let turn = 0;                     // goes up at every Start and Stop
+let asked = Promise.resolve();    // the server's answer to the last Start
+
 export async function start() {
   if (busy) return;
+  const mine = ++turn;
   notice('');
   busy = 'start';
   state.stop_reason = null;
@@ -30,33 +34,38 @@ export async function start() {
     await sending;
     const mode = S.settings.audio_mode;
     // Ask for the microphone first: the click is what allows it.
-    if (browserSource(mode)) {
-      try { await audio.stream(mode, `/ws/${encodeURIComponent(S.session)}`); } catch (e) { notice(friendly(e)); return; }
-    }
-    const r = await api('start', {});
+    if (mine === turn && browserSource(mode)) await audio.stream(mode, `/ws/${encodeURIComponent(S.session)}`);
+    if (mine !== turn) return;  // Stop was pressed while the browser asked
+    const answer = api('start', {});
+    asked = answer.catch(() => {});
+    const r = await answer;
+    if (mine !== turn) return;
     const m = plain(r.message);
     if (!r.running || m.bad) { audio.stop(); notice(m.text); }
     state.running = r.running;
   } catch (e) {
+    if (mine !== turn) return;
     audio.stop();
-    fail(e);
+    notice(friendly(e));
   } finally {
-    busy = '';
-    paint();
+    if (mine === turn) { busy = ''; paint(); }
   }
 }
 async function stop() {
   if (busy === 'stop') return;
+  turn++;
   busy = 'stop';
   audio.stop();
   paint();
+  await asked;  // or the server could get Stop before Start
   try { await api('stop', {}); state.running = false; } catch (e) { fail(e); }
   busy = '';
   paint();
 }
 export async function restart() { await stop(); await start(); }
 $('go').onclick = () => {
-  if (state.running && browserSource(state.audio_mode) && !audio.wanted && !state.audio_client) start();  // running, but nobody sends sound
+  if (busy === 'start') stop();
+  else if (state.running && browserSource(state.audio_mode) && !audio.wanted && !state.audio_client) start();  // running, but nobody sends sound
   else if (state.running) stop();
   else start();
 };

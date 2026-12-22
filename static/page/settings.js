@@ -2,7 +2,7 @@
 import { $, S, api, fail, notice, toast } from './core.js';
 import { drawChoices, field } from './choices.js';
 import { restart } from './listening.js';
-import { drawPanel } from './panel.js';
+import { drawPanel, drawSaved } from './panel.js';
 
 const queue = {};
 export let sending = Promise.resolve();
@@ -23,6 +23,7 @@ export function change(patch) {
     if (r.forgotten.length) toast('New address, so the old key was removed. Type the key again.');
     if (r.restart) notice('This starts working after a restart.', 'Restart now', restart);
     redraw({ ...batch, ...r.refused }, true);
+    drawSaved();
   });
   return sending;
 }
@@ -32,7 +33,7 @@ function redraw(patch, sent) {
   const keys = Object.keys(patch);
   drawChoices();
   const shape = keys.some(k => ['seg', 'cards', 'bool', 'choice', 'secret'].includes(field(k)?.type));
-  if (!$('panel').hidden && (shape || sent && Object.keys(S.saved_keys).length)) {
+  if (!$('panel').hidden && shape) {
     // Not while somebody is typing or dragging.
     const at = document.activeElement;
     if (!(sent && at?.closest?.('#fields') && at.matches('input:not([type=checkbox]):not([type=radio]), textarea'))) drawPanel();

@@ -4,6 +4,7 @@ app: what a visitor can see and do on an open site, and what only the owner can.
 """
 
 import json
+import os
 import sys
 import time
 import types
@@ -100,6 +101,29 @@ class TestVisitor:
         assert app.settings["whisper_api_key"] == ""
         assert app.effective_settings()["whisper_host"] == ADDRESS
         assert app.effective_settings()["whisper_api_key"] == SECRET
+
+    def test_coming_back_keeps_the_settings(self, client):
+        """Also for somebody who never changes anything."""
+        slug = boot(client)["session"]
+        settings_store._write_settings(slug, registry.SESSION_APPS[slug].settings)
+        file = settings_store._settings_path(slug)
+
+        def weeks_later():
+            old = time.time() - 40 * 86400
+            os.utime(file, (old, old))
+
+        sessions.close_session(slug)
+        weeks_later()
+        boot(client, slug)
+        settings_store.forget_old_visitors(30, keep=set())
+        assert file.exists()
+        weeks_later()  # open all that time, and closed just now
+        sessions.close_session(slug)
+        settings_store.forget_old_visitors(30, keep=set())
+        assert file.exists()
+        weeks_later()
+        settings_store.forget_old_visitors(30, keep=set())
+        assert not file.exists()
 
     @pytest.mark.parametrize("what", ["state", "log"])
     def test_cannot_read_the_main_session(self, client, what):

@@ -15,6 +15,7 @@ export class BrowserAudio {
     this.ws = null;
     this.wanted = false;
     this.testing = false;
+    this.turn = 0;                // goes up at every start and stop, see begin()
     this.peak = 0;
     this.backoff = 500;
     navigator.mediaDevices?.addEventListener?.('devicechange', () => {
@@ -104,22 +105,38 @@ export class BrowserAudio {
     this.wake();
   }
 
+  // Asking for the microphone can take as long as somebody likes. By then it may
+  // be stopped, or started again: such a late answer is let go at once, so there
+  // is never more than one recording. False when that happened.
+  async begin(kind) {
+    const turn = ++this.turn;
+    let capture;
+    try {
+      capture = await this.open(kind);
+    } catch (e) {
+      if (turn !== this.turn) return false;
+      this.wanted = this.testing = false;
+      this.onState('off');
+      throw e;
+    }
+    if (turn !== this.turn) {
+      capture.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+      capture.ctx.close().catch(() => {});
+      return false;
+    }
+    this.hold(capture);
+    return true;
+  }
+
   async stream(kind, path) {
-    if (this.wanted) return;
+    if (this.wanted) return true;
     this.stopTest();
     this.wanted = true;
     this.path = path;
     this.connected = false;
-    try {
-      const capture = await this.open(kind);
-      if (!this.wanted) { capture.stream.getTracks().forEach(t => t.stop()); capture.ctx.close(); return; }
-      this.hold(capture);
-      this.connect();
-    } catch (e) {
-      this.wanted = false;
-      this.onState('off');
-      throw e;
-    }
+    if (!await this.begin(kind)) return false;
+    this.connect();
+    return true;
   }
 
   connect() {
@@ -144,6 +161,7 @@ export class BrowserAudio {
 
   stop() {
     const was = this.active;
+    this.turn++;
     this.wanted = false;
     this.testing = false;
     clearTimeout(this.timer);
@@ -165,16 +183,7 @@ export class BrowserAudio {
   async test(kind) {
     if (this.active) return;
     this.testing = true;
-    try {
-      const capture = await this.open(kind);
-      if (!this.testing) { capture.stream.getTracks().forEach(t => t.stop()); capture.ctx.close(); return; }
-      this.hold(capture);
-      this.onState('on');
-    } catch (e) {
-      this.testing = false;
-      this.onState('off');
-      throw e;
-    }
+    if (await this.begin(kind)) this.onState('on');
   }
 
   stopTest() { if (this.testing) this.stop(); }
