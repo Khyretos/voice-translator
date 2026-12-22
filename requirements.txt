@@ -23,7 +23,6 @@ numpy
 requests>=2.31.0
 
 # Translation backends
-translators                       # Google Translate, etc. (online)
 argostranslate                   # Offline translation (Argos)
 tokenizers                       # Used by some HuggingFace models
 huggingface_hub                  # For model downloads (Moonshine, etc.)

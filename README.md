@@ -1,9 +1,13 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="./images/banner-light.png">
-    <img src="./images/banner-dark.png" alt="Voice Translator. Speak. Read it live. By Kreative Kompas.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/banner-dark.png">
+    <img src="docs/branding/banner-light.png" alt="Voice Translator: Speak. Read it live." width="100%">
   </picture>
 </p>
+
+Voice Translator gives live captions and translation for calls and streams, on your own computer or server.
+
+# Voice Translator
 
 Speak, and read it live in another language. Voice Translator listens to your microphone, a tab, a
 Discord call or a sound card, writes down what is said, translates it, and puts the captions on your
@@ -246,3 +250,9 @@ concept to a working application, and kept ownership of the problem-solving and 
 
 Vosk (Apache 2.0), Moonshine, Argos Translate (MIT), FastAPI (MIT), Uvicorn (BSD), discord.js,
 Inter and JetBrains Mono (SIL Open Font License).
+
+## Licence
+
+Voice Translator is free to use, change and share under the [Apache License 2.0](LICENSE). Keep the
+[NOTICE](NOTICE) file with it, so people can see where it comes from: Voice Translator by
+[Kreative Kompas](https://kreative-kompas.com).
