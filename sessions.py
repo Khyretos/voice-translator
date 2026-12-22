@@ -8,7 +8,12 @@ import time
 from app_core import VoiceTranslatorApp
 from registry import POLICY, SESSION_APPS, SESSION_LOCK
 from session import DEFAULT_SLUG
-from settings_store import find_slug_by_popout_id, forget_old_visitors, saved_visitor
+from settings_store import (
+    find_slug_by_popout_id,
+    forget_old_visitors,
+    saved_visitor,
+    still_used,
+)
 
 # After this many seconds a stopped session nobody uses is taken out of memory.
 # 0: never. Its settings stay saved. Visitors' sessions have their own limit.
@@ -55,6 +60,8 @@ def get_or_create_app(slug: str, visitor: bool | None = None, ip: str = "",
                     raise TooBusy
             app = SESSION_APPS[slug] = VoiceTranslatorApp(
                 slug, visitor=visitor, ip=ip, visitor_id=visitor_id)
+            if visitor:
+                still_used(slug)
             if not visitor:
                 print(f"[SESSION] {slug} opened, {len(SESSION_APPS)} open now")
         if ip and not app.is_running:
@@ -68,7 +75,9 @@ def close_session(slug: str):
         app = SESSION_APPS.pop(slug, None)
     if app:
         app.close()
-        if not app.visitor:
+        if app.visitor:
+            still_used(slug)  # it may have been open for weeks
+        else:
             print(f"[SESSION] {slug} closed")
 
 

@@ -1,6 +1,8 @@
 """Tests for recognizers.py — dots_or_stars, hallucination filtering, and
 WhisperRecognizer's client-side confidence filtering (no network calls)."""
 
+import time
+
 import pytest
 
 from recognizers import (
@@ -8,6 +10,7 @@ from recognizers import (
     WhisperRecognizer,
     dots_or_stars,
     is_whisper_hallucination,
+    why_not,
 )
 
 
@@ -294,3 +297,34 @@ class TestHallucinationNormalizationAndLanguages:
     )
     def test_real_speech_kept(self, text):
         assert is_whisper_hallucination(text) is False
+
+
+class TestStuck:
+    @pytest.mark.parametrize("text", [
+        "The man at the door said the car in the street was the one from the police and the neighbour",
+        "I think that I said what I wanted when I was there, but I know I can do better than I did",
+        "It costs 1000000 dollars",
+        "We had to wait, wait, wait, and then the train finally came into the station",
+        "De man in de auto zag de hond bij de deur van de winkel naast de kerk",
+    ])
+    def test_normal_speech_stays(self, text):
+        assert why_not(text) == ""
+
+    @pytest.mark.parametrize("text", [
+        "the the the the the the the the the the the the",
+        "thank you " * 8,
+        "I don't know, " * 6,
+        "And then we went to the store and I and I and I and I and I and I and I",
+        "one two three four five six seven eight " * 6,
+        "go to the go the to go to the the go to the go the to go",
+        "aaaaaaaaaaaaaaaa",
+        "谢" * 12,
+    ])
+    def test_a_stuck_engine_is_caught(self, text):
+        assert why_not(text) == "repeats itself"
+
+    def test_it_is_quick_on_the_longest_text(self):
+        start = time.perf_counter()
+        why_not("a b " * 60 + "a b c d e f g h i j k " * 11)
+        why_not(" ".join(f"w{i % 13}" for i in range(140)))
+        assert time.perf_counter() - start < 0.2

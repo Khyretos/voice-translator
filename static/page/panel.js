@@ -76,15 +76,28 @@ function control(f) {
   if (f.type === 'color') {
     return h('label', { class: 'f colour' }, h('input', { type: 'color', id, value: String(v).slice(0, 7), onchange: e => change({ [f.key]: e.target.value }) }), h('span', null, f.label));
   }
-  const saved = f.type === 'secret' && S.saved_keys.includes(f.key);
   const input = f.type === 'area'
     ? h('textarea', { id, class: 'field', rows: f.key.includes('body') ? 8 : 4, spellcheck: 'false', 'aria-describedby': about })
     : h('input', { id, class: 'field', type: f.type === 'secret' ? 'password' : 'text', autocomplete: f.type === 'secret' ? 'new-password' : 'off', spellcheck: 'false', inputmode: f.type === 'url' ? 'url' : null, 'aria-describedby': about });
-  input.placeholder = saved ? 'Saved. Type to replace it.' : f.placeholder_from ? S.placeholders[f.placeholder_from] : f.placeholder || '';
+  input.placeholder = f.type === 'secret' ? '' : f.placeholder_from ? S.placeholders[f.placeholder_from] : f.placeholder || '';
   if (f.type !== 'secret') input.value = v ?? '';
   input.onchange = () => { if (f.type !== 'secret' || input.value) change({ [f.key]: input.value }); };
-  const remove = saved && h('button', { type: 'button', class: 'kk-pill small', onclick: () => change({ [f.key]: '' }) }, 'Remove');
+  const remove = f.type === 'secret' && h('button', { type: 'button', class: 'kk-pill small', onclick: () => change({ [f.key]: '' }) }, 'Remove');
+  if (remove) showSaved(f, input, remove);
   return h('div', { class: 'f' }, h('label', { for: id }, f.label), h('div', { class: 'copyline' }, input, remove), help);
+}
+
+function showSaved(f, input, remove) {
+  const saved = S.saved_keys.includes(f.key);
+  input.placeholder = saved ? 'Saved. Type to replace it.' : f.placeholder || '';
+  remove.hidden = !saved;
+}
+// Also while somebody is typing in another field, when the panel isn't drawn again.
+export function drawSaved() {
+  for (const f of S.panel.fields) {
+    const input = f.type === 'secret' && $(`f-${f.key}`);
+    if (input) showSaved(f, input, input.nextElementSibling);
+  }
 }
 
 const openGroups = new Set();

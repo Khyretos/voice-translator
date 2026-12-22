@@ -4,6 +4,7 @@ SETTINGS_DIR, so each named session keeps its own settings independently.
 """
 
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -163,6 +164,14 @@ def saved_visitor(slug: str) -> str | None:
         return str(data.get("visitor_id") or "unknown") if data.get("visitor") is True else ""
     except (OSError, ValueError, AttributeError):
         return ""
+
+
+def still_used(slug: str) -> None:
+    """Somebody came back, so forget_old_visitors() starts counting again."""
+    try:
+        os.utime(_settings_path(slug))
+    except OSError:
+        pass  # nothing saved yet
 
 
 def forget_old_visitors(days: int, keep: set[str]):

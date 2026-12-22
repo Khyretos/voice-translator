@@ -245,13 +245,25 @@ def is_whisper_hallucination(text: str) -> bool:
     return False
 
 
+# The same one to twelve words, more than five times in a row.
+_LOOP = re.compile(r"\b(\w+(?: \w+){0,11}?)(?: \1\b){5}")
+
+
 def _repeats(text: str) -> bool:
-    """The same word or letter again and again: a recognizer that got stuck."""
-    words = re.findall(r"\b\w+\b", text.lower())
-    if len(words) > 10 and max(Counter(words).values()) > 5:
-        return True
+    """
+    A recognizer that got stuck. Saying "the" six times in a long sentence is
+    normal, so a word only counts when it comes back right away, or when there
+    is hardly anything else in the text.
+    """
+    words = re.findall(r"\w+", text.lower())
+    if len(words) > 10:
+        if _LOOP.search(" ".join(words)):
+            return True
+        if max(Counter(words).values()) > 5 and len(set(words)) * 3 <= len(words):
+            return True
+    # Not for digits: 1000000 is a number.
     letters = re.sub(r"[\s.,!?]", "", text)
-    return len(letters) > 10 and re.search(r"(.)\1{5}", letters) is not None
+    return len(letters) > 10 and re.search(r"([^\d])\1{5}", letters) is not None
 
 
 def why_not(text: str) -> str:
