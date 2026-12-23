@@ -24,15 +24,14 @@ for name, stand_in in {
         module.__dict__.update(stand_in)
         sys.modules[name] = module
 
-from fastapi.testclient import TestClient  # noqa: E402
-from starlette.websockets import WebSocketDisconnect  # noqa: E402
-
 import registry  # noqa: E402
 import sessions  # noqa: E402
 import settings_schema  # noqa: E402
 import settings_store  # noqa: E402
 import web  # noqa: E402
 from access import Policy, Rate  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
 OWNER_KEY = "correct horse battery"
 SECRET = "sk-the-owners-own-key"

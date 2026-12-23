@@ -15,13 +15,6 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
-from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import Response
-
 from access import (
     OWNER_COOKIE,
     OWNER_COOKIE_DAYS,
@@ -34,6 +27,10 @@ from app_core import VoiceTranslatorApp
 from audio_input import microphones
 from captions import POPOUT_PAGE, fonts
 from discord_source import bridge_available, check_bot, invite_url
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from recognizers import (
     _MOONSHINE_AVAILABLE,
     ARGOS_AVAILABLE,
@@ -70,6 +67,8 @@ from settings_schema import (
     clean,
     describe,
 )
+from starlette.middleware.gzip import GZipMiddleware
+from starlette.responses import Response
 from translators import (
     DEFAULT_AI_PROMPT_TEMPLATE,
     DEFAULT_AI_REQUEST_BODY_TEMPLATE,
