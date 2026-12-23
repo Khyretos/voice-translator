@@ -15,14 +15,14 @@ pytestmark = pytest.mark.skipif(
 
 _SCRIPT = r"""
 const { createOpusDecoder, Downsampler } = require('./audio');
-const { OpusEncoder } = require('@discordjs/opus');
-const enc = new OpusEncoder(48000, 2);
+const OpusScript = require('opusscript'); // always there; @discordjs/opus is optional
+const enc = new OpusScript(48000, 2, OpusScript.Application.AUDIO);
 const pcm = Buffer.alloc(960 * 4);
 for (let i = 0; i < 960; i++) {
   const v = Math.round(8000 * Math.sin(i / 10));
   pcm.writeInt16LE(v, i * 4); pcm.writeInt16LE(v, i * 4 + 2);
 }
-const good = enc.encode(pcm);
+const good = Buffer.from(enc.encode(pcm, 960));
 const corrupt = Buffer.from(Array.from({ length: 120 }, (_, i) => (i * 97 + 13) & 255));
 const dec = createOpusDecoder();
 const ds = new Downsampler();
