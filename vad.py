@@ -8,13 +8,26 @@ import numpy as np
 # Sound is looked at in frames of 10 ms. A frame is speech when it is loud enough
 # (threshold_db) and, if webrtcvad is installed, also sounds like speech.
 
-_WRTCVAD_AVAILABLE = False
 try:
-    import webrtcvad as _wrtcvad_mod
+    # The compiled part of webrtcvad. Its Python part only adds a version number,
+    # and needs pkg_resources for that, which newer setuptools versions dropped.
+    import _webrtcvad
+except ImportError as exc:
+    _webrtcvad = None
+    print(f"[WARNING] No webrtcvad ({exc}): every sound that is loud enough counts as speech.")
 
-    _WRTCVAD_AVAILABLE = True
-except ImportError:
-    pass
+
+class SpeechCheck:
+    """Whether 10 ms of sound is like a voice. Strict: mode 3 of 0 to 3."""
+
+    def __init__(self):
+        self._vad = _webrtcvad.create()
+        _webrtcvad.init(self._vad)
+        _webrtcvad.set_mode(self._vad, 3)
+
+    def is_speech(self, frame: bytes) -> bool:
+        return bool(_webrtcvad.process(self._vad, _F_RATE, frame, len(frame) // 2))
+
 
 # Fixed frame geometry — never change these
 _F_RATE = 16000
@@ -97,11 +110,7 @@ class FastVAD:
         self._lt_energy = 1e-6
         self._st_energy = 1e-6
 
-        # webrtcvad (optional)
-        if _WRTCVAD_AVAILABLE:
-            self._vad_obj = _wrtcvad_mod.Vad(3)
-        else:
-            self._vad_obj = None
+        self._speech_check = SpeechCheck() if _webrtcvad else None
 
     # ── hot-reload ────────────────────────────────────────────────────────────
     def _set_threshold(self, db):
@@ -334,9 +343,9 @@ class FastVAD:
             # A transient or below-threshold frame counts as silence
             if is_transient[i] or rms < self._rms_floor:
                 is_speech = False
-            elif self._vad_obj is not None:
+            elif self._speech_check is not None:
                 try:
-                    is_speech = bool(self._vad_obj.is_speech(fb, _F_RATE))
+                    is_speech = self._speech_check.is_speech(fb)
                 except Exception:
                     is_speech = True
             else:
@@ -407,3 +416,14 @@ class FastVAD:
             seg = b"".join(self._segment)
         self._reset()
         return seg
+
+
+def tells_speech_from_noise() -> bool:
+    """
+    Whether webrtcvad is really at work: a loud whistle isn't speech. Also run
+    while the Docker image is built, so an update can't switch it off unnoticed.
+    """
+    seconds = np.arange(_F_RATE) / _F_RATE
+    whistle = (np.sin(2 * np.pi * 5000 * seconds) * 10000).astype(np.int16).tobytes()
+    vad = FastVAD()
+    return not vad.process_chunk(whistle) and not vad.in_speech

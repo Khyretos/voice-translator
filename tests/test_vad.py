@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+import vad
 from vad import _F_BYTES, FastVAD
 
 
@@ -166,3 +167,23 @@ class TestTransientRejection:
         vad = FastVAD(threshold_db=-40.0, end_silence_ms=50)
         vad.process_chunk(tone_bytes(1) + silence_bytes(1) + tone_bytes(1))
         assert not vad.in_speech
+
+
+class TestSpeechCheck:
+    """Fails when webrtcvad is missing or does nothing: the app would go on without it."""
+
+    def test_a_whistle_is_not_speech(self):
+        assert vad.tells_speech_from_noise()
+
+    def test_a_voice_is(self):
+        t = np.arange(16000) / 16000
+        pitch = 2 * np.pi * np.cumsum(140 + 20 * np.sin(2 * np.pi * 3 * t)) / 16000
+        voice = sum(np.sin(k * pitch) * np.exp(-(((k * 140 - 600) / 400) ** 2)) for k in range(1, 12))
+        v = FastVAD()
+        v.process_chunk((voice / np.abs(voice).max() * 16000).astype(np.int16).tobytes())
+        assert v.in_speech
+
+    def test_without_it_a_whistle_counts(self, monkeypatch):
+        """So the first test really measures the check."""
+        monkeypatch.setattr(vad, "_webrtcvad", None)
+        assert not vad.tells_speech_from_noise()

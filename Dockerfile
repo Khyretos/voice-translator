@@ -37,6 +37,9 @@ RUN apt-get remove -y build-essential python3-dev && apt-get autoremove -y
 COPY *.py ./
 COPY static/ ./static/
 
+# Stop here when speech can't be told from noise: the app would start, and seem fine.
+RUN python -c "import sys, vad; sys.exit(not vad.tells_speech_from_noise())"
+
 # Discord bridge: Node runtime + the bridge script and its packages
 COPY --from=discord-bridge /usr/local/bin/node /usr/local/bin/node
 COPY --from=discord-bridge /bridge/node_modules ./discord_bridge/node_modules
