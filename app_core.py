@@ -18,8 +18,6 @@ import threading
 import time
 
 import sounddevice as sd
-from vosk import KaldiRecognizer
-
 import vosk_models
 from access import public_only_session
 from audio_input import level_of, microphones, open_input_stream
@@ -49,6 +47,7 @@ from subtitles import SpeakerBoard, SubtitleManager
 from transcript import Transcript
 from translating import Translating
 from vad import FastVAD
+from vosk import KaldiRecognizer
 
 # A caption later than this is no use any more.
 _SITE_WAIT_S = 15

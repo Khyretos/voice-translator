@@ -4,7 +4,6 @@ import argparse
 import os
 
 import uvicorn
-
 from access import protect_own_hosts
 from registry import POLICY
 from web import create_app

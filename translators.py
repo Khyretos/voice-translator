@@ -2,7 +2,6 @@ import json as _json
 import re
 
 import requests
-
 from problems import NotTranslated, explain, look_up
 
 # ── Defaults for the AI-translation prompt/request/response shape ────────────

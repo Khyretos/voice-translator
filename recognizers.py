@@ -17,7 +17,6 @@ from pathlib import Path
 
 import numpy as np
 import requests
-
 from problems import NotTranslated, explain, look_up
 
 os.environ.setdefault("ARGOS_PACKAGES_DIR", os.getcwd() + "/argos_models")
