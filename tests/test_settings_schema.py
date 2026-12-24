@@ -3,7 +3,6 @@
 import json
 
 import pytest
-
 from settings_schema import (
     DEFAULTS,
     FIELDS,
