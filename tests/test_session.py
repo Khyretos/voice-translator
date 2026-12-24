@@ -2,7 +2,6 @@
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from session import (
     DEFAULT_SLUG,
     RESERVED_PATH_SEGMENTS,

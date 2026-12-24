@@ -5,10 +5,9 @@ import threading
 import time
 import wave
 
+import discord_pipeline as dp
 import numpy as np
 import pytest
-
-import discord_pipeline as dp
 from discord_pipeline import DiscordPipeline
 from discord_source import DiscordBridge
 

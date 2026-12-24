@@ -7,11 +7,10 @@ import time
 import numpy as np
 import pytest
 import test_web
-from test_problems import server  # noqa: F401
-from test_web import boot, fresh, owner, registry  # noqa: F401
-
 import vosk_models
 from audio_input import level_of
+from test_problems import server  # noqa: F401
+from test_web import boot, fresh, owner, registry  # noqa: F401
 from translators import TranslationService
 
 

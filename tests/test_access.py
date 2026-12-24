@@ -4,10 +4,9 @@ import http.server
 import threading
 import types
 
+import access
 import pytest
 import requests
-
-import access
 from access import NotPublicAddress, Policy, Rate, client_ip, public_only_session
 
 

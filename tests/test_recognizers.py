@@ -4,7 +4,6 @@ WhisperRecognizer's client-side confidence filtering (no network calls)."""
 import time
 
 import pytest
-
 from recognizers import (
     ArgosTranslator,
     WhisperRecognizer,

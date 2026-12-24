@@ -7,11 +7,10 @@ import threading
 import pytest
 import requests
 import test_web
-from test_web import boot, client, fresh, owner, registry  # noqa: F401
-
 from problems import explain
 from recognizers import WhisperRecognizer
 from settings_schema import server_from_env
+from test_web import boot, client, fresh, owner, registry  # noqa: F401
 
 
 @pytest.fixture
