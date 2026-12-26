@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/banner-dark.png">
-    <img src="docs/branding/banner-light.png" alt="Voice Translator: Speak. Read it live." width="100%">
-  </picture>
+  <img src="docs/branding/banner.png" alt="Voice Translator: Speak, and read the translation live on screen." width="100%">
 </p>
 
 Voice Translator gives live captions and translation for calls and streams, on your own computer or server.
