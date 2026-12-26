@@ -65,7 +65,7 @@
   position:absolute;inset:-18% -10%;z-index:-1;pointer-events:none;
   background:var(--glow);
   filter:blur(24px);
-  translate:var(--ax,0px) var(--ay,0px);
+  translate:var(--ax,0) var(--ay,0);
   animation:kk-drift 16s ease-in-out infinite alternate;
 }
 @keyframes kk-drift{from{scale:1;rotate:0deg}to{scale:1.08;rotate:3deg}}
@@ -123,7 +123,7 @@
 /* ---------- cards: they rise, tilt and catch coloured light ---------- */
 :is(.card,.kk-card){
   position:relative;
-  transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--lift,0px));
+  transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--lift,0));
   transition:transform .45s var(--kk-ease),box-shadow .45s var(--kk-ease),border-color .3s,background-color .3s;
   box-shadow:var(--kk-card-shadow);
 }
