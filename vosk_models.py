@@ -18,7 +18,9 @@ def installed() -> list[tuple[str, str]]:
     return [
         (item.name, str(item))
         for item in sorted(MODELS_DIR.iterdir())
-        if item.is_dir() and not item.name.startswith(".") and item.name != "temp"
+        if item.is_dir()
+        and not item.name.startswith(".")
+        and item.name != "temp"
         and any((item / part).exists() for part in _PARTS)
     ]
 

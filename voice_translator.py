@@ -35,18 +35,30 @@ LOG_CONFIG = {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default=os.environ.get("VT_HOST", "0.0.0.0"))
-    parser.add_argument("--port", type=int, default=int(os.environ.get("VT_LISTEN_PORT", "7860")))
-    parser.add_argument("--home", action="store_true", help="whoever can open the page is the owner (same as VT_HOME=true)")
+    parser.add_argument(
+        "--port", type=int, default=int(os.environ.get("VT_LISTEN_PORT", "7860"))
+    )
+    parser.add_argument(
+        "--home",
+        action="store_true",
+        help="whoever can open the page is the owner (same as VT_HOME=true)",
+    )
     args = parser.parse_args()
     if args.home:
         POLICY.public = bool(POLICY.owner_key)
 
     if POLICY.public:
-        print("Open to visitors: each gets a private session, within limits (see .env.example).")
+        print(
+            "Open to visitors: each gets a private session, within limits (see .env.example)."
+        )
         if not POLICY.owner_key:
-            print("VT_OWNER_KEY is empty, so nobody is the owner. Only for you or your home? Start with --home or VT_HOME=true.")
+            print(
+                "VT_OWNER_KEY is empty, so nobody is the owner. Only for you or your home? Start with --home or VT_HOME=true."
+            )
         if not POLICY.own_hosts:
-            print("VT_OWN_HOSTS is empty: set it to this site's own name (see .env.example).")
+            print(
+                "VT_OWN_HOSTS is empty: set it to this site's own name (see .env.example)."
+            )
         protect_own_hosts(POLICY.own_hosts)
     else:
         print("Home use: whoever can open the page can use and change everything.")

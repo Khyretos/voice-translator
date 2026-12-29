@@ -14,7 +14,9 @@ try:
     import _webrtcvad
 except ImportError as exc:
     _webrtcvad = None
-    print(f"[WARNING] No webrtcvad ({exc}): every sound that is loud enough counts as speech.")
+    print(
+        f"[WARNING] No webrtcvad ({exc}): every sound that is loud enough counts as speech."
+    )
 
 
 class SpeechCheck:

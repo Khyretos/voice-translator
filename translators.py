@@ -60,8 +60,14 @@ class TranslationService:
         )
         # Not str.format(): a prompt may hold braces, and somebody else's prompt
         # must not be able to do more than put these three words in.
-        values = {"{source_lang}": source_lang, "{target_lang}": target_lang, "{text}": text}
-        return re.sub("|".join(map(re.escape, values)), lambda m: values[m[0]], template)
+        values = {
+            "{source_lang}": source_lang,
+            "{target_lang}": target_lang,
+            "{text}": text,
+        }
+        return re.sub(
+            "|".join(map(re.escape, values)), lambda m: values[m[0]], template
+        )
 
     def _resolve_ai_endpoint_url(self, host: str) -> str:
         """
@@ -231,5 +237,8 @@ class TranslationService:
             return translated_text
 
         except requests.exceptions.ConnectionError:
-            self.logger.log("LibreTranslate connection error - is the server running?", level="error")
+            self.logger.log(
+                "LibreTranslate connection error - is the server running?",
+                level="error",
+            )
             raise
