@@ -26,7 +26,13 @@ class Translating:
     def busy(self) -> bool:
         return self._busy or not self._queue.empty()
 
-    def add(self, text: str, audio: bytes | None, speaker: str | None = None, waiting: bool = False) -> None:
+    def add(
+        self,
+        text: str,
+        audio: bytes | None,
+        speaker: str | None = None,
+        waiting: bool = False,
+    ) -> None:
         """
         Translate `text` for the captions. `waiting`: the text itself isn't on
         screen yet, because it is shown together with its translation.
@@ -72,7 +78,9 @@ class Translating:
 
     def _newer_waits(self) -> bool:
         with self._queue.mutex:
-            return any(item is not None and item[2] is None for item in self._queue.queue)
+            return any(
+                item is not None and item[2] is None for item in self._queue.queue
+            )
 
     def translate(self, text: str, audio: bytes | None = None) -> str:
         """Translate the chosen way. "" when it fails: the page says why, the captions go on."""
@@ -96,7 +104,9 @@ class Translating:
         if mode == "argos":
             if not self._argos:
                 raise NotTranslated("Argos isn't installed on this server.")
-            return self._argos.translate(text, s["argos_source_lang"], s["argos_target_lang"])
+            return self._argos.translate(
+                text, s["argos_source_lang"], s["argos_target_lang"]
+            )
         if mode == "whisper":
             if not audio:
                 return ""
@@ -110,8 +120,12 @@ class Translating:
 
             return app.on_site_server("whisper_translate", call)
         service = self._client(mode, s)
-        return app.on_site_server(mode, lambda: service.translate(
-            text, s["source_language"].split("-")[0], s["target_language"]))
+        return app.on_site_server(
+            mode,
+            lambda: service.translate(
+                text, s["source_language"].split("-")[0], s["target_language"]
+            ),
+        )
 
     def _client(self, service: str, s: dict):
         made_for = {k: v for k, v in s.items() if k.startswith(f"{service}_")}
@@ -121,5 +135,6 @@ class Translating:
             clients[service] = made_for, (
                 WhisperRecognizer.from_settings(s, service, self.app.logger, http)
                 if service == "whisper_translate"
-                else TranslationService(s, self.app.logger, http=http))
+                else TranslationService(s, self.app.logger, http=http)
+            )
         return clients[service][1]

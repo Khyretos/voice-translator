@@ -19,8 +19,16 @@ class Transcript:
     def add(self, text: str, who: str = "") -> None:
         with self._lock:
             self.rev += 1
-            self._lines.append({"id": self.rev, "rev": self.rev, "at": time.time(),
-                                "who": who, "text": text, "translated": ""})
+            self._lines.append(
+                {
+                    "id": self.rev,
+                    "rev": self.rev,
+                    "at": time.time(),
+                    "who": who,
+                    "text": text,
+                    "translated": "",
+                }
+            )
 
     def translate(self, text: str, translated: str) -> None:
         """Fill in the translation of the newest line that says `text`."""

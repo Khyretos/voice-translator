@@ -81,8 +81,15 @@ AUDIO_BYTES_PER_SECOND = 32000  # 16 kHz, 16-bit, one channel
 
 # These only take effect at the next Start; the page offers to restart.
 _NEEDS_RESTART = {
-    "recognition_engine", "audio_mode", "microphone", "vosk_model", "moonshine_language",
-    "moonshine_cache_dir", "discord_bot_token", "discord_user_id", "whisper_server",
+    "recognition_engine",
+    "audio_mode",
+    "microphone",
+    "vosk_model",
+    "moonshine_language",
+    "moonshine_cache_dir",
+    "discord_bot_token",
+    "discord_user_id",
+    "whisper_server",
     "whisper_low_latency",
     *(k for k in SERVICES["whisper"]),
 }
@@ -101,9 +108,20 @@ def _is_owner(connection) -> bool:
 
 def _give_cookie(request: Request, response: Response, name: str, value: str) -> None:
     """A cookie that scripts can't read and other sites can't send along."""
-    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
-    response.set_cookie(name, value, max_age=OWNER_COOKIE_DAYS * 86400,
-                        httponly=True, samesite="strict", secure=proto == "https", path="/")
+    proto = (
+        (request.headers.get("x-forwarded-proto") or request.url.scheme)
+        .split(",")[0]
+        .strip()
+    )
+    response.set_cookie(
+        name,
+        value,
+        max_age=OWNER_COOKIE_DAYS * 86400,
+        httponly=True,
+        samesite="strict",
+        secure=proto == "https",
+        path="/",
+    )
 
 
 def _open(connection, slug: str, who: str = "") -> VoiceTranslatorApp:
@@ -121,7 +139,9 @@ def _open(connection, slug: str, who: str = "") -> VoiceTranslatorApp:
     try:
         return get_or_create_app(slug, visitor=not owner, ip=ip, visitor_id=who)
     except TooBusy:
-        raise HTTPException(503, "It's too busy right now. Try again in a few minutes.") from None
+        raise HTTPException(
+            503, "It's too busy right now. Try again in a few minutes."
+        ) from None
 
 
 async def _body(request: Request) -> dict:
@@ -157,8 +177,14 @@ def _saved_keys(app: VoiceTranslatorApp) -> list[str]:
 def _popout_url(request: Request, app: VoiceTranslatorApp) -> str:
     # The address the browser used, also behind a reverse proxy.
     headers = request.headers
-    host = (headers.get("x-forwarded-host") or headers.get("host") or "localhost").split(",")[0].strip()
-    proto = (headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    host = (
+        (headers.get("x-forwarded-host") or headers.get("host") or "localhost")
+        .split(",")[0]
+        .strip()
+    )
+    proto = (
+        (headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    )
     return f"{proto}://{host}/popout/{app.popout_id}"
 
 
@@ -193,7 +219,8 @@ def _choices(owner: bool) -> dict:
         "vosk_models": [list(m) for m in models_for(owner)],
         "microphones": [list(m) for m in microphones()] if owner else [],
         "moonshine_languages": [list(pair) for pair in MOONSHINE_LANGUAGES],
-        "fonts": [[name, name] for name in SYSTEM_FONTS] + [[Path(file).stem, file] for file in fonts()],
+        "fonts": [[name, name] for name in SYSTEM_FONTS]
+        + [[Path(file).stem, file] for file in fonts()],
         "argos_pairs": _argos(),
     }
 
@@ -323,7 +350,9 @@ def _check_discord(app: VoiceTranslatorApp) -> str:
     guilds = res.get("guilds") or []
     lines = [f"✅ {res.get('bot')} works, on {len(guilds)} server(s)"]
     if guilds:
-        lines.append("Servers: " + ", ".join(guilds[:10]) + (" …" if len(guilds) > 10 else ""))
+        lines.append(
+            "Servers: " + ", ".join(guilds[:10]) + (" …" if len(guilds) > 10 else "")
+        )
     else:
         lines.append("It isn't on any server yet. Invite it:")
     lines.append(invite_url(res.get("bot_id", "")))
@@ -347,11 +376,25 @@ def _captions(app: VoiceTranslatorApp, look: str, sample: bool) -> dict:
     out = app.captions()
     out["sample"] = sample and not out["recognized"] and not out["translated"]
     if out["sample"]:
-        said, translated = _SAMPLE[0], _SAMPLE[1] if app.settings["enable_translation"] else ""
+        said, translated = _SAMPLE[0], (
+            _SAMPLE[1] if app.settings["enable_translation"] else ""
+        )
         if app.by_speaker:
             out["speakers"] = [
-                {"id": "1", "name": "Ana", "avatar": "", "rec": said, "tra": translated},
-                {"id": "2", "name": "Sam", "avatar": "", "rec": "One line for each person", "tra": ""},
+                {
+                    "id": "1",
+                    "name": "Ana",
+                    "avatar": "",
+                    "rec": said,
+                    "tra": translated,
+                },
+                {
+                    "id": "2",
+                    "name": "Sam",
+                    "avatar": "",
+                    "rec": "One line for each person",
+                    "tra": "",
+                },
             ]
         else:
             out.update(recognized=said, translated=translated)
@@ -368,7 +411,9 @@ def _state(app: VoiceTranslatorApp, since: int, sample: bool, look: str = "") ->
         "testing": app.is_monitoring,
         "audio_mode": app.source if app.is_running else app.settings["audio_mode"],
         "engine": app.engine if app.is_running else "",
-        "problem": next(({"part": p, "text": t} for p, t in dict(app.problems).items()), None),
+        "problem": next(
+            ({"part": p, "text": t} for p, t in dict(app.problems).items()), None
+        ),
         "audio_client": app.has_audio_client,
         "stop_reason": app.stop_reason,
         "level": round(app.monitor_level, 5),
@@ -401,7 +446,8 @@ _PAGE_CSP = (
 _POPOUT_CSP = _PAGE_CSP.replace("; frame-ancestors 'none'", "")
 # Changes with the popout's own files: an open popout then loads itself again.
 _POPOUT_VERSION = hashlib.md5(
-    POPOUT_PAGE.encode() + b"".join((STATIC / f).read_bytes() for f in ("captions.js", "popout.js")),
+    POPOUT_PAGE.encode()
+    + b"".join((STATIC / f).read_bytes() for f in ("captions.js", "popout.js")),
     usedforsecurity=False,
 ).hexdigest()[:12]
 
@@ -416,12 +462,19 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         path = request.url.path
         popout = path.startswith("/popout/")
-        response.headers.setdefault("Content-Security-Policy", _POPOUT_CSP if popout else _PAGE_CSP)
+        response.headers.setdefault(
+            "Content-Security-Policy", _POPOUT_CSP if popout else _PAGE_CSP
+        )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
-        response.headers["Permissions-Policy"] = "microphone=(self), display-capture=(self), camera=(), geolocation=()"
+        response.headers["Permissions-Policy"] = (
+            "microphone=(self), display-capture=(self), camera=(), geolocation=()"
+        )
         if not path.startswith("/fonts/"):
-            response.headers.setdefault("Cache-Control", "no-cache" if path.startswith("/static/") else "no-store")
+            response.headers.setdefault(
+                "Cache-Control",
+                "no-cache" if path.startswith("/static/") else "no-store",
+            )
         return response
 
     @web.get("/")
@@ -434,7 +487,10 @@ def create_app() -> FastAPI:
 
     @web.get("/robots.txt")
     async def robots():
-        return Response("User-agent: *\nDisallow: /api/\nDisallow: /popout\n", media_type="text/plain")
+        return Response(
+            "User-agent: *\nDisallow: /api/\nDisallow: /popout\n",
+            media_type="text/plain",
+        )
 
     # ── The session ──────────────────────────────────────────────────────────
     @web.get("/api/boot")
@@ -447,18 +503,30 @@ def create_app() -> FastAPI:
             return _everything(request, _open(request, slug))
         # First visit: from now on this browser is known by a random id.
         mark = secrets.token_urlsafe(32)
-        response = JSONResponse(_everything(request, _open(request, slug, visitor_id({VISITOR_COOKIE: mark}))))
+        response = JSONResponse(
+            _everything(
+                request, _open(request, slug, visitor_id({VISITOR_COOKIE: mark}))
+            )
+        )
         _give_cookie(request, response, VISITOR_COOKIE, mark)
         return response
 
     @web.get("/api/session/{slug}/state")
-    def state(request: Request, slug: str, since: int = 0, sample: bool = False, look: str = ""):
+    def state(
+        request: Request,
+        slug: str,
+        since: int = 0,
+        sample: bool = False,
+        look: str = "",
+    ):
         return _state(_open(request, slug), since, sample, look)
 
     @web.post("/api/session/{slug}/settings")
     async def change(request: Request, slug: str):
         data = await _body(request)
-        return await run_in_threadpool(_change, _open(request, slug), data, _is_owner(request))
+        return await run_in_threadpool(
+            _change, _open(request, slug), data, _is_owner(request)
+        )
 
     @web.post("/api/session/{slug}/start")
     async def start(request: Request, slug: str):
@@ -493,7 +561,9 @@ def create_app() -> FastAPI:
         app = _open(request, slug)
         if app.visitor and not _outside_checks.ok(client_ip(request)):
             raise HTTPException(429, "Too many checks. Wait a minute.")
-        what = {"whisper": _check_whisper, "discord": _check_discord}.get(data.get("what"))
+        what = {"whisper": _check_whisper, "discord": _check_discord}.get(
+            data.get("what")
+        )
         if what is None:
             raise HTTPException(400, "Nothing to check.")
         return {"message": await run_in_threadpool(what, app)}
@@ -508,7 +578,10 @@ def create_app() -> FastAPI:
             app.settings.update(servers_from_start({}))
         if not app.visitor and not microphones():
             app.settings["audio_mode"] = "browser_mic"
-        await run_in_threadpool(app.apply_settings, {"enable_translation": app.settings["enable_translation"]})
+        await run_in_threadpool(
+            app.apply_settings,
+            {"enable_translation": app.settings["enable_translation"]},
+        )
         return _everything(request, app)
 
     @web.post("/api/session/{slug}/popout")
@@ -521,7 +594,9 @@ def create_app() -> FastAPI:
             app.popout_id = secrets.token_urlsafe(16)
         elif wanted != app.popout_id:
             if await run_in_threadpool(popout_id_in_use, wanted, app.slug):
-                raise HTTPException(409, "That name is already used by another session.")
+                raise HTTPException(
+                    409, "That name is already used by another session."
+                )
             app.popout_id = wanted
         return {"id": app.popout_id, "url": _popout_url(request, app)}
 
@@ -557,8 +632,12 @@ def create_app() -> FastAPI:
             apps = list(SESSION_APPS.values())
         return {
             "sessions": [
-                {"name": a.slug, "visitor": a.visitor, "running": a.is_running,
-                 "idle": round(time.time() - a.last_active)}
+                {
+                    "name": a.slug,
+                    "visitor": a.visitor,
+                    "running": a.is_running,
+                    "idle": round(time.time() - a.last_active),
+                }
                 for a in apps
             ]
         }
@@ -582,7 +661,10 @@ def create_app() -> FastAPI:
     @web.websocket("/ws/{slug}")
     async def audio(websocket: WebSocket, slug: str):
         origin = websocket.headers.get("origin")
-        hosts = {websocket.headers.get("host"), websocket.headers.get("x-forwarded-host")}
+        hosts = {
+            websocket.headers.get("host"),
+            websocket.headers.get("x-forwarded-host"),
+        }
         if origin and urlsplit(origin).netloc not in hosts:
             await websocket.close(4403)
             return
@@ -592,7 +674,9 @@ def create_app() -> FastAPI:
             await websocket.close(4403)
             return
         await websocket.accept()
-        conn_id, previous = app.attach_audio_client(websocket, asyncio.get_running_loop())
+        conn_id, previous = app.attach_audio_client(
+            websocket, asyncio.get_running_loop()
+        )
         if previous is not None:
             # Another tab was streaming into this session — tell it to stop
             # (and not reconnect), so the two don't fight over the session.
@@ -602,7 +686,10 @@ def create_app() -> FastAPI:
             except Exception:
                 pass
         # Sound can't come faster than it is spoken, give or take a hiccup.
-        flow = Rate(per_minute=AUDIO_BYTES_PER_SECOND * 60 * 1.2, burst=AUDIO_BYTES_PER_SECOND * 5)
+        flow = Rate(
+            per_minute=AUDIO_BYTES_PER_SECOND * 60 * 1.2,
+            burst=AUDIO_BYTES_PER_SECOND * 5,
+        )
         try:
             while True:
                 msg = await websocket.receive()
@@ -617,7 +704,11 @@ def create_app() -> FastAPI:
                     event = json.loads(msg.get("text") or "{}")
                 except ValueError:
                     continue
-                if isinstance(event, dict) and event.get("type") == "source_ended" and app.is_running:
+                if (
+                    isinstance(event, dict)
+                    and event.get("type") == "source_ended"
+                    and app.is_running
+                ):
                     # Unplugged, permission taken away or "Stop sharing" pressed.
                     await run_in_threadpool(
                         app.stop_recognition, _source_ended(event.get("reason", ""))
