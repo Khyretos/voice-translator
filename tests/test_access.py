@@ -21,7 +21,11 @@ class TestOwner:
     @pytest.mark.parametrize("home", [None, "", "false", "0", "ture"])
     def test_with_nothing_set_nobody_is_the_owner(self, monkeypatch, home):
         monkeypatch.delenv("VT_OWNER_KEY", raising=False)
-        monkeypatch.setenv("VT_HOME", home) if home is not None else monkeypatch.delenv("VT_HOME", raising=False)
+        (
+            monkeypatch.setenv("VT_HOME", home)
+            if home is not None
+            else monkeypatch.delenv("VT_HOME", raising=False)
+        )
         assert Policy().public
         assert not Policy().is_owner({})
 
@@ -36,7 +40,9 @@ class TestOwner:
 
     def test_a_visitor_is_not(self, public):
         assert not public.is_owner({})
-        assert not public.is_owner({"vt_owner": "correct horse"})  # the key isn't the cookie
+        assert not public.is_owner(
+            {"vt_owner": "correct horse"}
+        )  # the key isn't the cookie
 
     def test_the_key_opens_it(self, public):
         assert public.key_is_right("correct horse")
@@ -102,7 +108,9 @@ class TestPublicOnly:
         yield srv.server_address[1], hits
         srv.shutdown()
 
-    @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]", "2130706433"])
+    @pytest.mark.parametrize(
+        "host", ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]", "2130706433"]
+    )
     def test_home_is_out_of_reach(self, server, host):
         port, hits = server
         with pytest.raises(requests.exceptions.ConnectionError):
@@ -112,8 +120,19 @@ class TestPublicOnly:
     def test_an_address_on_the_internet_is_fine(self):
         assert access._checked(_Sock("8.8.8.8"))
 
-    @pytest.mark.parametrize("ip", ["10.0.0.1", "172.17.0.1", "192.168.1.1", "169.254.169.254",
-                                    "100.64.0.1", "::1", "fe80::1%eth0", "fd00::1"])
+    @pytest.mark.parametrize(
+        "ip",
+        [
+            "10.0.0.1",
+            "172.17.0.1",
+            "192.168.1.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "::1",
+            "fe80::1%eth0",
+            "fd00::1",
+        ],
+    )
     def test_private_addresses_are_refused(self, ip):
         sock = _Sock(ip)
         with pytest.raises(NotPublicAddress):
@@ -121,8 +140,11 @@ class TestPublicOnly:
         assert sock.closed
 
     def test_the_sites_own_public_address_is_refused(self, monkeypatch):
-        monkeypatch.setattr(access.socket, "getaddrinfo",
-                            lambda name, port: [(0, 0, 0, "", ("9.9.9.9", 0))])
+        monkeypatch.setattr(
+            access.socket,
+            "getaddrinfo",
+            lambda name, port: [(0, 0, 0, "", ("9.9.9.9", 0))],
+        )
         access.protect_own_hosts(["voice.example.com"])
         try:
             with pytest.raises(NotPublicAddress):

@@ -42,15 +42,18 @@ def may_open(slug: str, owner: bool, visitor_id: str = "") -> bool:
     return whose is None or secrets.compare_digest(str(whose or ""), visitor_id)
 
 
-def get_or_create_app(slug: str, visitor: bool | None = None, ip: str = "",
-                      visitor_id: str = "") -> VoiceTranslatorApp:
+def get_or_create_app(
+    slug: str, visitor: bool | None = None, ip: str = "", visitor_id: str = ""
+) -> VoiceTranslatorApp:
     """The session called `slug`. `visitor`: who is making it, if it's new
     (None: as it was saved)."""
     with SESSION_LOCK:
         app = SESSION_APPS.get(slug)
         if app is None:
             if visitor is None:
-                visitor = POLICY.public and slug != DEFAULT_SLUG and bool(saved_visitor(slug))
+                visitor = (
+                    POLICY.public and slug != DEFAULT_SLUG and bool(saved_visitor(slug))
+                )
             elif not visitor:
                 # The owner opening a visitor's saved session doesn't make it theirs.
                 visitor = POLICY.public and bool(saved_visitor(slug))
@@ -59,7 +62,8 @@ def get_or_create_app(slug: str, visitor: bool | None = None, ip: str = "",
                 if POLICY.max_sessions and count >= POLICY.max_sessions:
                     raise TooBusy
             app = SESSION_APPS[slug] = VoiceTranslatorApp(
-                slug, visitor=visitor, ip=ip, visitor_id=visitor_id)
+                slug, visitor=visitor, ip=ip, visitor_id=visitor_id
+            )
             if visitor:
                 still_used(slug)
             if not visitor:
@@ -120,9 +124,15 @@ def _close_unused():
         now = time.time()
         with SESSION_LOCK:
             unused = [
-                slug for slug, app in SESSION_APPS.items()
+                slug
+                for slug, app in SESSION_APPS.items()
                 if not (app.is_running or app.is_monitoring)
-                and 0 < (POLICY.idle_minutes * 60 if app.visitor else IDLE_SESSION_TIMEOUT_SECONDS)
+                and 0
+                < (
+                    POLICY.idle_minutes * 60
+                    if app.visitor
+                    else IDLE_SESSION_TIMEOUT_SECONDS
+                )
                 < now - app.last_active
             ]
         for slug in unused:
