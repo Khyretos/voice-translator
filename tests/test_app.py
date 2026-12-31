@@ -59,7 +59,9 @@ def test_vosk_keeps_no_silence(app):
 
 def test_a_model_is_shared_and_let_go(monkeypatch):
     made = []
-    monkeypatch.setattr(vosk_models, "Model", lambda path: made.append(path) or object())
+    monkeypatch.setattr(
+        vosk_models, "Model", lambda path: made.append(path) or object()
+    )
     a, b = vosk_models.acquire("x"), vosk_models.acquire("x")
     assert a is b and made == ["x"]
     vosk_models.release("x")
@@ -72,7 +74,9 @@ def test_a_model_is_shared_and_let_go(monkeypatch):
 
 
 def test_the_translators_connection_is_kept(app, server):  # noqa: F811
-    app.settings.update({"translation_mode": "ai", "ai_server": "own", "ai_host": server.url})
+    app.settings.update(
+        {"translation_mode": "ai", "ai_server": "own", "ai_host": server.url}
+    )
     app.translation.translate("one")
     first = app.translation._clients["ai"][1]
     app.translation.translate("two")
@@ -107,7 +111,9 @@ def test_only_the_newest_line_is_translated_when_it_is_slow(app, monkeypatch):
 
 
 def test_at_reading_speed_text_and_translation_come_together(app, monkeypatch):
-    monkeypatch.setattr(app.translation, "translate", lambda text, audio=None: text.upper())
+    monkeypatch.setattr(
+        app.translation, "translate", lambda text, audio=None: text.upper()
+    )
     app.settings.update({"enable_translation": True, "subtitle_mode": "buffered"})
     app.apply_subtitle_settings()
     app._caption("final", "one", None, None)
@@ -115,14 +121,22 @@ def test_at_reading_speed_text_and_translation_come_together(app, monkeypatch):
     assert app.captions()["translated"] == "ONE"
 
 
-@pytest.mark.parametrize("source, heard, stops", [
-    ("hardware", 1, False), ("hardware", 5, True),
-    ("browser_mic", 5, False), ("browser_mic", 9, True),
-    ("browser_mic", None, False), ("discord", 500, False),
-])
+@pytest.mark.parametrize(
+    "source, heard, stops",
+    [
+        ("hardware", 1, False),
+        ("hardware", 5, True),
+        ("browser_mic", 5, False),
+        ("browser_mic", 9, True),
+        ("browser_mic", None, False),
+        ("discord", 500, False),
+    ],
+)
 def test_the_watchdog(app, monkeypatch, source, heard, stops):
     stopped = []
-    monkeypatch.setattr(app, "stop_recognition", lambda reason=None: stopped.append(reason))
+    monkeypatch.setattr(
+        app, "stop_recognition", lambda reason=None: stopped.append(reason)
+    )
     app.is_running, app.source = True, source
     app._started_at = time.time() - 20
     app._last_audio_at = time.time() - heard if heard else 0.0
@@ -150,8 +164,13 @@ def test_level_is_the_loudest_10_ms():
 
 def test_a_prompt_may_hold_braces_and_nothing_else_is_filled_in(app):
     service = TranslationService(
-        {"ai_translation_prompt_template": '{"to": {target_lang}} {text:>9} {text}'}, app.logger)
-    assert service._build_ai_prompt("{source_lang}", "en", "nl") == '{"to": nl} {text:>9} {source_lang}'
+        {"ai_translation_prompt_template": '{"to": {target_lang}} {text:>9} {text}'},
+        app.logger,
+    )
+    assert (
+        service._build_ai_prompt("{source_lang}", "en", "nl")
+        == '{"to": nl} {text:>9} {source_lang}'
+    )
 
 
 assert test_web  # its stand-ins for sound and Vosk have to be there first

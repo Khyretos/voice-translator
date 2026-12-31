@@ -279,7 +279,11 @@ def clean_whisper_text(text: str | None, logger) -> str:
     text = (text or "").strip()
     if not text or dots_or_stars(text):
         return ""
-    why = "Whisper makes this up in silence" if is_whisper_hallucination(text) else why_not(text)
+    why = (
+        "Whisper makes this up in silence"
+        if is_whisper_hallucination(text)
+        else why_not(text)
+    )
     if why:
         logger.log(f"Left out ({why}): {text}", level="debug")
         return ""
@@ -308,10 +312,14 @@ class ArgosTranslator:
                 if lang.code == target_lang or lang.code.startswith(target_lang):
                     target = lang
             if not source or not target:
-                raise NotTranslated("Argos doesn't have this language yet. Pick another one, or install it.")
+                raise NotTranslated(
+                    "Argos doesn't have this language yet. Pick another one, or install it."
+                )
             translation = source.get_translation(target)
             if not translation:
-                raise NotTranslated("Argos can't translate between these two languages.")
+                raise NotTranslated(
+                    "Argos can't translate between these two languages."
+                )
             result = translation.translate(text)
             if self.logger:
                 self.logger.log(f"Argos: {text} -> {result}", level="info")
@@ -321,7 +329,9 @@ class ArgosTranslator:
         except Exception as e:
             if self.logger:
                 self.logger.log(f"Argos translation error: {e}", level="error")
-            raise NotTranslated("Argos couldn't translate this. The log says why.") from e
+            raise NotTranslated(
+                "Argos couldn't translate this. The log says why."
+            ) from e
 
     def get_available_languages(self):
         if not ARGOS_AVAILABLE:
@@ -401,19 +411,35 @@ class WhisperRecognizer:
         decoding. Beam search is several times slower on most servers for a
         little more accuracy, the wrong trade for live captions.
         """
+
         def get(name):
             return s[f"{prefix}_{name}"]
 
         return cls(
-            host=get("host"), api_key=get("api_key") or None, model=get("model"),
-            endpoint_url=get("endpoint_url"), response_text_path=get("response_text_path"),
-            best_of=1 if fast else get("best_of"), beam_size=1 if fast else get("beam_size"),
+            host=get("host"),
+            api_key=get("api_key") or None,
+            model=get("model"),
+            endpoint_url=get("endpoint_url"),
+            response_text_path=get("response_text_path"),
+            best_of=1 if fast else get("best_of"),
+            beam_size=1 if fast else get("beam_size"),
             initial_prompt=get("initial_prompt") or None,
-            **{name: get(name) for name in (
-                "temperature", "patience", "length_penalty", "suppress_tokens",
-                "condition_on_previous_text", "temperature_increment_on_fallback",
-                "no_speech_threshold", "logprob_threshold", "compression_ratio_threshold")},
-            logger=logger, http=http,
+            **{
+                name: get(name)
+                for name in (
+                    "temperature",
+                    "patience",
+                    "length_penalty",
+                    "suppress_tokens",
+                    "condition_on_previous_text",
+                    "temperature_increment_on_fallback",
+                    "no_speech_threshold",
+                    "logprob_threshold",
+                    "compression_ratio_threshold",
+                )
+            },
+            logger=logger,
+            http=http,
         )
 
     def _build_data(self, language=None, task="transcribe"):
@@ -529,7 +555,11 @@ class WhisperRecognizer:
             data = self._build_data(language=language, task="transcribe")
             url = self.endpoint_url or f"{self.host}/audio/transcriptions"
             response = self.session.post(url, files=files, data=data, timeout=timeout)
-            self.problem = None if response.status_code == 200 else explain("Whisper", response.status_code)
+            self.problem = (
+                None
+                if response.status_code == 200
+                else explain("Whisper", response.status_code)
+            )
             if response.status_code == 200:
                 return self._extract_text(response.json())
             else:
@@ -558,7 +588,11 @@ class WhisperRecognizer:
             data = self._build_data(task="translate")
             url = self.endpoint_url or f"{self.host}/audio/translations"
             response = self.session.post(url, files=files, data=data, timeout=30)
-            self.problem = None if response.status_code == 200 else explain("Whisper", response.status_code)
+            self.problem = (
+                None
+                if response.status_code == 200
+                else explain("Whisper", response.status_code)
+            )
             if response.status_code == 200:
                 return self._extract_text(response.json())
             else:

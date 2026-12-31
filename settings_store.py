@@ -161,7 +161,11 @@ def saved_visitor(slug: str) -> str | None:
         with open(path, "r") as f:
             data = json.load(f)
         # A visitor's session without an id belongs to nobody any more.
-        return str(data.get("visitor_id") or "unknown") if data.get("visitor") is True else ""
+        return (
+            str(data.get("visitor_id") or "unknown")
+            if data.get("visitor") is True
+            else ""
+        )
     except (OSError, ValueError, AttributeError):
         return ""
 

@@ -9,11 +9,16 @@ class NotTranslated(Exception):
 
 def explain(server: str, failure) -> str:
     """`failure`: an HTTP status code, or what `requests` raised."""
-    if isinstance(failure, requests.exceptions.HTTPError) and failure.response is not None:
+    if (
+        isinstance(failure, requests.exceptions.HTTPError)
+        and failure.response is not None
+    ):
         failure = failure.response.status_code
     if isinstance(failure, int):
         if failure in (401, 403):
-            return f"The {server} server refuses the key. Check the address and the key."
+            return (
+                f"The {server} server refuses the key. Check the address and the key."
+            )
         if failure in (400, 404, 405, 422):
             return f"The {server} server doesn't know this address or model."
         if failure == 429:

@@ -27,7 +27,9 @@ SESSION_LOCK = threading.RLock()
 POLICY = Policy()
 # Visitor requests to this site's own servers that may run at the same time, so
 # one busy evening can't take the graphics card away from everything else.
-SITE_SLOTS = {name: threading.BoundedSemaphore(POLICY.server_slots) for name in SERVICES}
+SITE_SLOTS = {
+    name: threading.BoundedSemaphore(POLICY.server_slots) for name in SERVICES
+}
 _PLACES_LOCK = threading.Lock()
 
 
@@ -65,7 +67,11 @@ def site_services() -> set[str]:
     found = set()
     for service in SERVICES:
         host = main[f"{service}_host"]
-        if host and host != DEFAULTS[f"{service}_host"] or main.get(f"{service}_endpoint_url"):
+        if (
+            host
+            and host != DEFAULTS[f"{service}_host"]
+            or main.get(f"{service}_endpoint_url")
+        ):
             found.add(service)
     return found
 
@@ -88,16 +94,23 @@ def visitor_start() -> dict:
     s = main_settings()
     private = {k for keys in SERVICES.values() for k in keys}
     start = {
-        k: v for k, v in s.items()
-        if k in DEFAULTS and k not in private and k not in OWNER_KEYS
-        and k not in SECRET_KEYS and not k.startswith("discord_")
+        k: v
+        for k, v in s.items()
+        if k in DEFAULTS
+        and k not in private
+        and k not in OWNER_KEYS
+        and k not in SECRET_KEYS
+        and not k.startswith("discord_")
     }
     offered = site_services()
     for service in SERVICES:
         start[f"{service}_server"] = "site" if service in offered else "own"
     if start["recognition_engine"] == "whisper" and "whisper" not in offered:
         start["recognition_engine"] = "vosk"
-    if start["translation_mode"] in SERVICES and start["translation_mode"] not in offered:
+    if (
+        start["translation_mode"] in SERVICES
+        and start["translation_mode"] not in offered
+    ):
         start["translation_mode"] = "argos"
     if start["translation_mode"] == "whisper" and "whisper_translate" not in offered:
         start["translation_mode"] = "argos"
@@ -122,7 +135,9 @@ def claim_place(app) -> str | None:
     with _PLACES_LOCK:
         if app.visitor and not app.is_running:
             with SESSION_LOCK:
-                busy = [a for a in SESSION_APPS.values() if a is not app and _listening(a)]
+                busy = [
+                    a for a in SESSION_APPS.values() if a is not app and _listening(a)
+                ]
             if POLICY.max_listeners and len(busy) >= POLICY.max_listeners:
                 return "❌ All places are taken right now. Try again in a few minutes."
             same = sum(a.ip == app.ip for a in busy)
